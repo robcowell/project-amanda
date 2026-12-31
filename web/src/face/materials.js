@@ -33,11 +33,11 @@ export function skinMaterial(shared, tex) {
     vec3 hairShade(vec3 rest){ vec3 d=normalize(rest-uHairCentre); return texture2D(uHairOcc,vec2(atan(d.x,d.z)/6.2831853+.5,asin(clamp(d.y,-1.,1.))/3.1415927+.5)).rgb; }   // same map as src/hair: ambient left, key left
     vec3 groove(float d, float w){ float e=exp(-d*d/(w*w)); return vec3(2.*d/w*e,e,0.); }                                       // slope and depth across one crease
     vec3 creases(vec3 p){ if(p.z<4.||vUv.x>1.0025) return vec3(0.); float ax=abs(p.x),sd=step(0.,p.x); vec3 o=vec3(0.); vec3 q;     // xy slope, z darkness
-      float up=max(uBrow.z*smoothstep(3.6,1.2,ax),uBrow.w*smoothstep(5.8,3.8,ax)*.8);
+      float up=max(uBrow.z*(1.-smoothstep(1.2,3.6,ax)),uBrow.w*(1.-smoothstep(3.8,5.8,ax))*.8);
       for(int i=0;i<3;i++){ float f=float(i); q=groove(p.y-(7.15+.78*f+.16*sin(p.x*(.62+.13*f)+f*1.9)+.05*sin(p.x*2.9+f*4.)),.085); float a=up*(1.-.22*f)*(.72+.28*sin(p.x*1.7+f*2.3)); o+=vec3(0.,q.x,q.y)*a; }
-      float fr=mix(uBrow.y,uBrow.x,sd)*smoothstep(4.5,5.2,p.y)*smoothstep(7.3,6.2,p.y);
+      float fr=mix(uBrow.y,uBrow.x,sd)*smoothstep(4.5,5.2,p.y)*(1.-smoothstep(6.2,7.3,p.y));
       q=groove(ax-(.46+.10*(p.y-5.8)+.05*sin(p.y*3.+sd)),.075); o+=vec3(q.x*sign(p.x),0.,q.y)*fr*mix(.8,1.,sd);
-      float cr=mix(uFold.y,uFold.x,sd)*smoothstep(4.75,5.2,ax)*smoothstep(6.4,5.6,ax);
+      float cr=mix(uFold.y,uFold.x,sd)*smoothstep(4.75,5.2,ax)*(1.-smoothstep(5.6,6.4,ax));
       for(int i=0;i<3;i++){ float k=float(i)-1.; q=groove(p.y-3.3-k*.40-(ax-4.9)*k*.30,.05); o+=vec3(0.,q.x,q.y)*cr*.42; }
       return o; }
     void main(){
@@ -48,10 +48,10 @@ export function skinMaterial(shared, tex) {
       vec3 T=cross(py,N)*ux.x+cross(N,px)*uy.x, B=cross(py,N)*ux.y+cross(N,px)*uy.y; float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));
       vec2 g=face?(nm.xy*2.-1.)*.3333:vec2(0.); float cav=face?nm.z:.85; float rmap=face?alb.a:.62;
       // compressed skin wrinkles, stretched skin goes smooth and pale
-      float squash=clamp(-vT*1.6,0.,1.), stretch=clamp(vT*1.2,0.,1.); vec3 cz=creases(vR); float mouth=exp(-pow(vR.x/2.7,4.)-pow((vR.y+3.3)/1.25,4.))*step(6.,vR.z); g*=1.+.9*squash*(1.-.85*mouth)-.4*stretch; N=normalize(N-rotv(vec3(cz.xy,0.),uRotV)*.20);
+      float squash=clamp(-vT*1.6,0.,1.), stretch=clamp(vT*1.2,0.,1.); vec3 cz=creases(vR); vec2 mq=vec2(vR.x/2.7,(vR.y+3.3)/1.25); mq*=mq; float mouth=exp(-dot(mq,mq))*step(6.,vR.z); g*=1.+.9*squash*(1.-.85*mouth)-.4*stretch; N=normalize(N-rotv(vec3(cz.xy,0.),uRotV)*.20);
       vec3 Nd=normalize(N-(T*g.x+B*g.y)*im*.62), Ns=normalize(N-(T*g.x+B*g.y)*im);
       vec3 a=alb.rgb*alb.rgb; a*=vec3(1.)-vec3(.02,.16,.13)*(uFlush+squash*.35)+stretch*vec3(.02,.05,.05);
-      float lipm=mouth*smoothstep(.62,.50,a.g/max(a.r,.01)); g*=1.-.45*lipm; Nd=normalize(N-(T*g.x+B*g.y)*im*.62); Ns=normalize(N-(T*g.x+B*g.y)*im*1.35);
+      float lipm=mouth*(1.-smoothstep(.50,.62,a.g/max(a.r,.01))); g*=1.-.45*lipm; Nd=normalize(N-(T*g.x+B*g.y)*im*.62); Ns=normalize(N-(T*g.x+B*g.y)*im*1.35);
       vec3 E0=max(amDiffuse(N),vec3(.02)); vec3 det=amDiffuse(Nd)/E0; vec3 wide=vec3(.45,.85,1.); vec3 irr=vL.rgb*mix(vec3(1.),det,wide);
       // light that went in and came out again warms the turn into shadow
       float occ=clamp(vL.a,0.,1.); irr*=mix(vec3(1.10,.93,.88),vec3(1.),smoothstep(.0,.75,occ)); irr*=mix(vec3(.80,.72,.70),vec3(1.),cav); irr*=1.-min(cz.z,1.)*vec3(.20,.27,.28);
@@ -59,7 +59,7 @@ export function skinMaterial(shared, tex) {
       float nv=clamp(dot(N,V),0.,1.); vec3 R=reflect(-V,Ns); R=normalize(mix(R,Ns,.12)); float so=clamp(pow(nv+occ,1.5)-1.+occ,0.,1.); so*=mix(.55,1.,cav);
       float r1=clamp(rmap*(1.-.14*lipm),.22,.9), r2=r1*.60; 
       vec3 sp=amSpecDir(R,r1)*envF(nv,r1,.030)*1.05+amSpecDir(R,r2)*envF(nv,r2,.030)*.50; 
-      sp*=(1.+.9*lipm)*mix(.45,1.,smoothstep(.02,.42,nv)); float seam=mouth*smoothstep(.62,.15,occ); sp*=1.-seam; irr*=1.-.72*seam*(1.-uDebug); irr+=vec3(.17,.135,.115)*smoothstep(-4.5,-9.,vR.y)*(1.-smoothstep(.2,.8,lum));
+      sp*=(1.+.9*lipm)*mix(.45,1.,smoothstep(.02,.42,nv)); float seam=mouth*(1.-smoothstep(.15,.62,occ)); sp*=1.-seam; irr*=1.-.72*seam*(1.-uDebug); irr+=vec3(.17,.135,.115)*(1.-smoothstep(-9.,-4.5,vR.y))*(1.-smoothstep(.2,.8,lum));
       if(uHairOn>.5){ vec3 hs=mix(vec3(1.),hairShade(vR),smoothstep(-9.,-5.,vR.y)); irr*=mix(vec3(mix(hs.x,hs.y,.62)),vec3(1.),vec3(.16,.09,.07)); so*=hs.y; }
       vec3 c=a*irr+sp*so;
       if(uDebug>.5) c=uDebug<1.5?vec3(occ):uDebug<2.5?irr*.5:uDebug<3.5?a:uDebug<4.5?sp*so*2.:vec3(.5+vT);
@@ -82,7 +82,7 @@ export function eyeMaterial(shared, side) {
     vertexShader: POSE + `uniform vec3 uC; uniform float uR; uniform mat3 uG; varying vec3 vL,vE,vW; void main(){ vec3 d=normalize(position); float t=acos(clamp(d.z,-1.,1.)); vL=d*uR*(1.+.075*(1.-smoothstep(0.,.50,t))); vE=uG*vL; vW=posed(uC+vE,1.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: LIGHT_GLSL + POSE + NOISE + /* glsl */`varying vec3 vL,vE,vW; uniform float uR,uPupil,uSide; uniform mat3 uG; uniform float uLidU[9],uLidL[9];
     float lid(float a[9], float x){ float f=clamp((x+1.)*4.,0.,7.999); int i=int(f); float t=f-float(i); t=t*t*(3.-2.*t); return mix(a[i],a[i+1],t); }
-    float card(vec3 r, vec3 c, vec2 hs, float soft){ vec3 u=normalize(cross(vec3(0.,1.,0.),c)),v=cross(c,u); float d=dot(r,c); if(d<=.05) return 0.; vec2 q=vec2(dot(r,u),dot(r,v))/d; vec2 e=smoothstep(hs+soft,hs-soft,abs(q)); return e.x*e.y; }
+    float card(vec3 r, vec3 c, vec2 hs, float soft){ vec3 u=normalize(cross(vec3(0.,1.,0.),c)),v=cross(c,u); float d=dot(r,c); if(d<=.05) return 0.; vec2 q=vec2(dot(r,u),dot(r,v))/d; vec2 e=(1.-smoothstep(hs-soft,hs+soft,abs(q))); return e.x*e.y; }
     void main(){
       vec3 V=normalize(cameraPosition-vW); vec3 lv=rotv(V,-uRotV)*uG; vec3 d=normalize(vL); float th=acos(clamp(d.z,-1.,1.)); float IR=.374;
       float cz=1.-smoothstep(.36,.50,th); vec3 nl=normalize(mix(d,normalize(vec3(d.xy*1.95,d.z)),cz));                    // the cornea is a tighter sphere
@@ -90,28 +90,28 @@ export function eyeMaterial(shared, side) {
       vec3 N=rotv(uG*d,uRotV),Nc=rotv(uG*nl,uRotV);
       // --- white of the eye: never white
       float out1=length(d.xy); vec3 sc=vec3(.53,.475,.43); sc=mix(sc,vec3(.58,.36,.30),smoothstep(.55,.98,out1)*.62);
-      vec3 vp=d*vec3(7.,15.,7.)+uSide*3.7; vp+=1.3*vn(d*9.); float vein=pow(1.-abs(vn(vp)*2.-1.),11.)+.6*pow(1.-abs(vn(vp*2.3+5.)*2.-1.),12.); sc=mix(sc,vec3(.52,.16,.12),clamp(vein*.42*smoothstep(.42,.95,out1),0.,.6));
+      vec3 vp=d*vec3(7.,15.,7.)+uSide*3.7; vp+=1.3*vn(d*9.); float vein=pow(max(0.,1.-abs(vn(vp)*2.-1.)),11.)+.6*pow(max(0.,1.-abs(vn(vp*2.3+5.)*2.-1.)),12.); sc=mix(sc,vec3(.52,.16,.12),clamp(vein*.42*smoothstep(.42,.95,out1),0.,.6));
       sc*=.94+.12*vn(d*5.+2.);
       // --- iris: grey green, warm around the pupil, fibres at three sizes
       float pr=uPupil*(1.+.03*sin(an*3.+1.)); float k=clamp((r-pr)/(1.-pr),0.,1.); vec2 ca=vec2(cos(an),sin(an));
       float f1=vn(vec3(ca*5.,r*1.3+uSide)),f2=vn(vec3(ca*14.,r*1.7+4.+uSide)),f3=vn(vec3(ca*34.,r*2.2+9.)); float fib=.30*f1+.38*f2+.32*f3; float ridge=1.-abs(2.*vn(vec3(ca*22.,r*1.4+2.))-1.);
-      vec3 ic=mix(vec3(.050,.066,.060),vec3(.205,.235,.190),smoothstep(.22,.80,fib)); ic=mix(ic,vec3(.30,.31,.25),pow(ridge,5.)*.45*smoothstep(.05,.4,k));
-      float col=.30+.10*(f1-.5)+.06*(f2-.5); ic=mix(ic,vec3(.17,.098,.045)*(.6+.8*f2),(1.-smoothstep(col-.12,col+.14,k))*.62); ic*=1.-.35*smoothstep(.10,.0,abs(k-col-.05));
+      vec3 ic=mix(vec3(.050,.066,.060),vec3(.205,.235,.190),smoothstep(.22,.80,fib)); ic=mix(ic,vec3(.30,.31,.25),pow(max(0.,ridge),5.)*.45*smoothstep(.05,.4,k));
+      float col=.30+.10*(f1-.5)+.06*(f2-.5); ic=mix(ic,vec3(.17,.098,.045)*(.6+.8*f2),(1.-smoothstep(col-.12,col+.14,k))*.62); ic*=1.-.35*(1.-smoothstep(.0,.10,abs(k-col-.05)));
       float cry=smoothstep(.62,.80,vn(vec3(ca*7.,k*5.+3.))); ic*=1.-.45*cry*smoothstep(.2,.5,k)*(1.-smoothstep(.75,.95,k));
       ic=mix(ic,vec3(.018,.022,.024),smoothstep(.72,1.0,r+.05*(f2-.5))*.86);
       vec2 kd=normalize((rotv(uKeyDir,-uRotV)*uG).xy); ic*=.62+1.15*smoothstep(-.7,.95,dot(ip,-kd)*(1.-.3*r));                 // the cornea throws the key to the far side
       vec3 base=mix(ic,vec3(.0035),1.-smoothstep(pr-.045,pr+.045,r)); float lim=smoothstep(.90,1.10,r); 
       // --- lids: shade and wetness from where the margins really are
       vec3 e=vE/uR; float x=clamp(e.x/.80,-1.,1.),u=lid(uLidU,x),l=lid(uLidL,x); float du=u-e.y,dl=e.y-l; 
-      float occ=mix(.10,1.,smoothstep(-.03,.46,du))*mix(.45,1.,smoothstep(-.02,.17,dl)); occ*=mix(.36,1.,smoothstep(1.0,.50,abs(e.x+.02*uSide))); 
+      float occ=mix(.10,1.,smoothstep(-.03,.46,du))*mix(.45,1.,smoothstep(-.02,.17,dl)); occ*=mix(.36,1.,(1.-smoothstep(.50,1.0,abs(e.x+.02*uSide)))); 
       vec3 irr=amDiffuse(normalize(mix(N,rotv(vec3(0.,0.,1.),uRotV),.25)))*mix(vec3(occ*1.06,occ*.97,occ*.94),vec3(occ),.3)*.86;
       vec3 c=mix(base*1.55,sc,lim)*irr;
       // --- wet reflections
-      vec3 R=reflect(-V,Nc); float nv=max(dot(Nc,V),0.),F=.021+.979*pow(1.-nv,5.); float open=smoothstep(-.01,.055,du)*smoothstep(-.01,.03,dl); float lash=smoothstep(.0,.20,du);
+      vec3 R=reflect(-V,Nc); float nv=max(dot(Nc,V),0.),F=.021+.979*pow(max(0.,1.-nv),5.); float open=smoothstep(-.01,.055,du)*smoothstep(-.01,.03,dl); float lash=smoothstep(.0,.20,du);
       vec3 key=vec3(1.,.985,.96)*card(R,uKeyDir,vec2(.30,.40),.05)*44.*mix(.45,1.,lash); key*=.82+.18*step(.012,abs(dot(R,normalize(cross(vec3(0.,1.,0.),uKeyDir)))));
       vec3 env=key+vec3(.8,.88,1.)*card(R,normalize(vec3(.78,.05,.6)),vec2(.22,.65),.18)*3.4+amSpecDir(R,.35)*.55*lash;
       c+=env*F*open; c+=amSpecDir(reflect(-V,N),.30)*.02*lim*open;
-      c+=vec3(.9,.88,.86)*smoothstep(.030,.0,abs(dl-.018))*.045*amDiffuse(vec3(0.,.5,.8));                                         // tear line
+      c+=vec3(.9,.88,.86)*(1.-smoothstep(.0,.030,abs(dl-.018)))*.045*amDiffuse(vec3(0.,.5,.8));                                         // tear line
       gl_FragColor=amFinish(c,1.); }` });
 }
 export function hairlineMaterial(shared) { // brows and lashes: ribbons that never get thinner than a pixel, they fade instead
@@ -133,7 +133,7 @@ export function backdropMaterial(uniforms) {
   return new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { ...lightUniforms, ...uniforms }, vertexShader: 'varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,1.,1.); }',
     fragmentShader: LIGHT_GLSL + /* glsl */`varying vec2 v; uniform float uAspect,uTime; float disc(vec2 p, vec2 c, float r, float s){ return smoothstep(r+s,r-s,length(p-c)); }
     uniform float uEngr; void main(){ if(uEngr>.5){ gl_FragColor=vec4(.93,.915,.885,1.); return; } vec2 p=vec2(v.x*uAspect,v.y); vec3 c=mix(vec3(.50,.48,.45),vec3(.74,.82,.92),smoothstep(-1.2,.75,v.y+.12*sin(p.x*1.3+.6)));   // a bright room, far out of focus
-      c+=vec3(.34,.33,.30)*exp(-dot(p-vec2(-.75,.35),(p-vec2(-.75,.35))*vec2(1.5,.7))*1.6); c*=1.-.22*smoothstep(.15,.65,p.x-.25*v.y)*smoothstep(1.3,.5,p.x); c=mix(c,vec3(.50,.53,.47),.32*exp(-dot(p-vec2(.62,-.35),p-vec2(.62,-.35))*3.2));
+      c+=vec3(.34,.33,.30)*exp(-dot(p-vec2(-.75,.35),(p-vec2(-.75,.35))*vec2(1.5,.7))*1.6); c*=1.-.22*smoothstep(.15,.65,p.x-.25*v.y)*(1.-smoothstep(.5,1.3,p.x)); c=mix(c,vec3(.50,.53,.47),.32*exp(-dot(p-vec2(.62,-.35),p-vec2(.62,-.35))*3.2));
       gl_FragColor=amFinish(c*.98,1.); }` });
 }
 export function clothMaterial(shared) {
@@ -141,5 +141,5 @@ export function clothMaterial(shared) {
     vertexShader: `varying vec3 vN,vW; varying vec2 vUv; varying float vO; attribute float occ; void main(){ vUv=uv; vW=position; vN=normal; vO=occ; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
     fragmentShader: LIGHT_GLSL + NOISE + ENGRAVE + /* glsl */`varying vec3 vN,vW; varying vec2 vUv; varying float vO; uniform vec3 uCloth;
     void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vW); if(dot(N,V)<0.) N=-N; float rib=sin(vUv.x*6.28318*150.); float fw=fwidth(vUv.x*150.); rib*=1.-smoothstep(.2,.6,fw); float col=1.-smoothstep(.90,1.0,vUv.y); float k=.95+.09*rib*col+.05*(vn(vW*2.)-.5)+.10*(vn(vW*vec3(9.,16.,9.))-.5);
-      float fz=pow(1.-max(dot(N,V),0.),3.); vec3 c=uCloth*amDiffuse(N)*vO*k+uCloth*fz*.18*amDiffuse(V)*vO; gl_FragColor=uEngr>.5?vec4(engrave(vW,dot(amDiffuse(N),vec3(.33))*vO,vec3(.93),0.),1.):amFinish(c,1.); }` });
+      float fz=pow(max(0.,1.-max(dot(N,V),0.)),3.); vec3 c=uCloth*amDiffuse(N)*vO*k+uCloth*fz*.18*amDiffuse(V)*vO; gl_FragColor=uEngr>.5?vec4(engrave(vW,dot(amDiffuse(N),vec3(.33))*vO,vec3(.93),0.),1.):amFinish(c,1.); }` });
 }

@@ -32,7 +32,7 @@ vec3 hairShade(vec3 T, vec3 N, vec3 V, float id, float deep, float ao, float sun
   c += uKeyCol * uSpec * vis * s * (vec3(.17, .162, .15) * r1 * spark + mix(base, vec3(dot(base, vec3(.4))), .2) * sheen * 2.3 * r2 * spark);
   for(int i = 1; i < 3; i++){ vec3 L = uAmDir[i], h = normalize(L + V); float v = clamp(dot(N, L) * .7 + .3, 0., 1.); c += uAmCol[i] * uSpec * a * v * (vec3(.045) * lobe(normalize(T + N * (-.09 + jit)), h, 40.) + base * .45 * lobe(normalize(T + N * (.13 + jit)), h, 10.)); }
   // light from behind comes through the thin edge of the hair
-  float rim = pow(1. - nv, 2.2);
+  float rim = pow(max(0., 1. - nv), 2.2);
   for(int i = 4; i < 6; i++) c += uAmCol[i] * base * sheen * 2.2 * rim * mix(.3, 1., a) * exp(2.5 * (dot(-V, uAmDir[i]) - 1.));
   return c + uRim * rim * a * (base * .5 + .012);
 }`;
@@ -59,7 +59,7 @@ void main(){ vec4 t = texture2D(uAtlas, vUv); float id = fract(t.r * .85 + vS * 
   float strip = floor(vUv.x * ${STRIPS_()}.); float d = vE.z * 3. - .5;                        // cm inside the hairline
   float a = t.a * smoothstep(.0, .55, d - t.r * mix(1.1, .8, step(1.5, strip)) + .22);           // every strand starts at its own place
   a = clamp((a - .5) * 1.25 + .5, 0., 1.) * step(.02, a);
-  a = clamp(a + (hash1(floor(vS * 63.) + 3.) - .5) * .22 * smoothstep(.05, .3, a) * smoothstep(1., .8, a), 0., 1.);
+  a = clamp(a + (hash1(floor(vS * 63.) + 3.) - .5) * .22 * smoothstep(.05, .3, a) * (1.-smoothstep(.8,1.,a)), 0., 1.);
   if(uHash > .5){ float h = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vS * 37., vec2(.06711056, .00583715)))); if(a < h) discard; a = 1.; }
   else if(a < .03) discard;
   if(uCount > .5){ gl_FragColor = vec4(.0625); return; }
@@ -71,7 +71,7 @@ attribute vec4 tan, ex, info; uniform float uPx; varying vec3 vN, vT, vW; varyin
 void main(){ float t = ex.z, side = sign(tan.w), hw = info.x * .02 * (1. - .55 * t); vec3 p = sway(unq(position), ex.w, info.z);
   vec4 w = modelMatrix * vec4(p, 1.); vec3 T = normalize(mat3(modelMatrix) * tan.xyz), V = cameraPosition - w.xyz; float dist = length(V); V /= dist;
   float px = uPx * dist, core = max(hw, px * .5), e = core + px * .5; vec3 S = normalize(cross(T, V)); w.xyz += S * side * e;
-  vAl = min(1., hw / core * 1.3) * smoothstep(1., .72, t) * mix(.30, 1., smoothstep(0., .22, t)); vX = vec2(side * e, core) / px; vT = T; vN = normalize(mat3(modelMatrix) * (p - uCentre)); vW = w.xyz;
+  vAl = min(1., hw / core * 1.3) * (1.-smoothstep(.72,1.,t)) * mix(.30, 1., smoothstep(0., .22, t)); vX = vec2(side * e, core) / px; vT = T; vN = normalize(mat3(modelMatrix) * (p - uCentre)); vW = w.xyz;
   vC = vec4(ex.x, ex.y, t, info.y); gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const RIB_FS = /* glsl */`precision highp float; varying vec3 vN, vT, vW; varying vec4 vC; varying vec2 vX; varying float vAl; uniform float uCount; ${SHADE}
 void main(){ float a = vAl * clamp(vX.y + .5 - abs(vX.x), 0., 1.);  // a pixel-wide tent, so a thin strand never beads
