@@ -10,7 +10,7 @@ export function bytesLoaded() {
   return all.reduce((n, e) => n + (e.encodedBodySize || e.transferSize || 0), 0)
 }
 
-export function createReadings({ $, meter, facts, sayLine, extraBytes = () => 0, choice = () => null, pace = () => null, runMs = RUN_MS, stepMs = STEP_MS }) {
+export function createReadings({ $, meter, timeline, facts, sayLine, extraBytes = () => 0, choice = () => null, pace = () => null, runMs = RUN_MS, stepMs = STEP_MS }) {
   const data = { opened: new Date(), onScreen: null, firstWord: null, bytesAtFirstWord: null, replies: [], run: [], runState: null }
   const dialog = $('readings')
   let run = null
@@ -24,7 +24,8 @@ export function createReadings({ $, meter, facts, sayLine, extraBytes = () => 0,
       ['Downloaded so far', mb(bytesLoaded() + extraBytes())],
       ['Needed for her first word', data.bytesAtFirstWord == null ? 'not yet' : mb(data.bytesAtFirstWord[0])],
       ['Voice already arriving by then', data.bytesAtFirstWord == null ? 'not yet' : data.bytesAtFirstWord[1] ? mb(data.bytesAtFirstWord[1]) : 'none'],
-      ['Page open to on screen', secs(data.onScreen)],
+      ['Page open to still picture', timeline?.still == null ? 'none shown' : secs(timeline.still)],
+      ['Page open to live picture', secs(data.onScreen)],
       ['Tap to first word', secs(data.firstWord)],
       ['Last reply: sent to first word', secs(last?.firstSound)],
       ['Last reply: sent to first text', secs(last?.firstText)],
@@ -48,6 +49,9 @@ export function createReadings({ $, meter, facts, sayLine, extraBytes = () => 0,
     })
   }
   meter.onSecond(draw)
+  $('opening').addEventListener('toggle', () => {
+    if ($('opening').open) $('steps').replaceChildren(...timeline.text().map((t) => { const li = document.createElement('li'); li.textContent = t.trim(); return li }))
+  })
 
   const runLine = (r) => `${String(Math.floor(r.s / 60)).padStart(2, '0')}:${String(r.s % 60).padStart(2, '0')}  ${r.avg == null ? 'page was hidden' : `${Math.round(r.avg)} fps, lowest ${Math.round(r.low)}`}`
 
@@ -90,6 +94,7 @@ export function createReadings({ $, meter, facts, sayLine, extraBytes = () => 0,
     ...rows().map(([k, v]) => `${k}: ${v}`),
     ...(pace() ? [`How fast she talks: ${pace()}`] : []),
     ...(choice() ? [`Preferred voice: ${choice()}`] : []),
+    ...(timeline ? ['', 'Opening the page, step by step:', ...timeline.text()] : []),
     ...(data.replies.length ? ['', 'Each reply (sent to first text / first word):', ...data.replies.map((r, i) => `${i + 1}. ${secs(r.firstText)} / ${secs(r.firstSound)}`)] : []),
     ...(data.runState ? ['', `Ten-minute run, ${data.runState}:`, ...data.run.map(runLine)] : []),
   ].join('\n')

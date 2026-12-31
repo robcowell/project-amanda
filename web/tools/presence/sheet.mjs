@@ -1,8 +1,9 @@
 // Pictures of her behaviour on the real face, to be looked at.
 //
-//     flock /tmp/amanda-gl.lock node tools/presence/sheet.mjs [sheet|bare|strips|seals|blind]...
+//     flock /tmp/amanda-gl.lock node tools/presence/sheet.mjs [sheet|talk|bare|strips|seals|blind]...
 //
 //   sheet   the twelve presets at 0.45, 0.30 and the 0.15 they spend most of their time at
+//   talk    five of them in the middle of a word, where the mouth is busy with something else
 //   bare    the same with the head held straight: does the face carry it, or the tilt?
 //   strips  a blink, a glance, looking up, idling, and a turn of conversation
 //   seals   no picture: how far open her lips are, by the face's own reckoning, at every
@@ -113,6 +114,22 @@ const draw = {
     for (const i of [0.45, 0.30, 0.15]) {
       await sheet(`presets-${i.toFixed(2)}`, 4, PRESETS.map((p) => ({ label: `${p} ${i.toFixed(2)}`, frame: still(p, i) })));
     }
+  },
+  talk: async () => {
+    const track = buildTrack(timePhones(phonesFor('That sounds like a hard week, so start with the small thing.')));
+    const cells = [];
+    for (const i of [0.45, 0.20]) for (const p of ['neutral_attentive', 'considering', 'serious', 'explaining', 'surprised']) {
+      const composer = createComposer();
+      const state = new PresenceEngine({ seed: 11 }).tick(0);
+      const parts = { ...state.parts, aim: [0, 0], head: [0, 0], drift: [0, 0, 0], breath: 0, blinkStartedAt: null };
+      let frame;
+      for (let ms = 0; ms <= 1500; ms += 1000 / 60) {
+        frame = composer.composeFrame({ ...state, parts, eye_yaw: 0, eye_pitch: 0, t: ms / 1000, preset: p, intensity: i, speaking: true },
+          track.sample(ms), { closure: track.closure(ms), accent: track.accent(ms) });
+      }
+      cells.push({ label: `${p} ${i.toFixed(2)}, talking`, frame });
+    }
+    await sheet('talking', 5, cells);
   },
   bare: () => sheet('presets-straight-0.45', 4, PRESETS.map((p) => ({ label: `${p} 0.45, head straight`, frame: straight(still(p, 0.45)) }))),
   strips: () => sheet('strips', 8, Object.entries(strips()).flatMap(([name, frames]) =>

@@ -6,7 +6,7 @@ const rot = (q, v) => { const r = mul(mul(q, [v[0], v[1], v[2], 0]), conj(q)); r
 const log = q => { const s = q[3] < 0 ? -1 : 1, l = Math.hypot(q[0], q[1], q[2]), a = 2 * Math.atan2(l, q[3] * s), k = l > 1e-8 ? a / l * s : 2 * s; return [q[0] * k, q[1] * k, q[2] * k]; };
 const exp = v => { const a = Math.hypot(...v), k = a > 1e-8 ? Math.sin(a / 2) / a : .5; return [v[0] * k, v[1] * k, v[2] * k, Math.cos(a / 2)]; };
 export class HairSpring {
-  constructor({ hz = 1.9, damping = .34, maxLag = .30, maxLean = .45 } = {}) { Object.assign(this, { hz, damping, maxLag, maxLean }); this.reset(); }
+  constructor({ hz = 1.45, damping = .30, maxLag = .22, maxLean = .30 } = {}) { Object.assign(this, { hz, damping, maxLag, maxLean }); this.reset(); }
   reset() { this.follow = null; this.vel = [0, 0, 0]; this.lag = [0, 0, 0]; this.lean = [0, 0, 0]; this.last = null; }
   update(now, head) {
     if (!this.follow || this.last === null || now - this.last > .5 || now < this.last) { // first frame, hidden tab, clock reset

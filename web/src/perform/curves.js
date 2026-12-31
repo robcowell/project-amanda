@@ -3,7 +3,7 @@
 // ARKit names with the suffixes ICT-FaceKit uses (`_L` is HER left, +x). Two
 // differences from Apple's list, both ICT's: `browInnerUp` and `cheekPuff` are
 // split left and right, because a one-sided inner brow is most of what makes
-// "uncertain" different from "concerned". There is no `tongueOut`.
+// "uncertain" different from "concerned".
 //
 // A value is the weight of a morph, and the face is their plain sum. `mouthClose` most of
 // all: it shuts lips the jaw has parted, by 3.9 cm at 1 whatever the jaw is doing, and
@@ -27,6 +27,9 @@ export const MOUTH_CURVES = [
   'mouthRollLower', 'mouthRollUpper', 'mouthShrugLower', 'mouthShrugUpper',
   ...pair('mouthSmile'), ...pair('mouthStretch'), ...pair('mouthUpperUp'),
 ];
+
+/** The tongue is the mouth module's alone: passed through, never part of an expression. */
+export const TONGUE_CURVES = ['tongueUp', 'tongueOut'];
 
 /** All 53, in a fixed order, so a mesh can store its morphs as an array. */
 export const CURVES = [...EYE_CURVES, ...BROW_CURVES, ...CHEEK_CURVES, ...MOUTH_CURVES];

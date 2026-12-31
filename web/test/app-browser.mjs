@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { execFileSync, execSync, spawn } from 'node:child_process'
+import { gzipSync } from 'node:zlib'
 import { extname, join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
@@ -26,6 +27,7 @@ const http = createServer((req, res) => {
   if (!file.startsWith(dist) || !existsSync(file)) return res.writeHead(404).end()
   let body = readFileSync(file)
   if (path === '/trial.json') body = JSON.stringify({ ...JSON.parse(body), ...trialPatch })
+  if (/\.(html|js|json)$/.test(file)) { res.setHeader('content-encoding', 'gzip'); body = gzipSync(body) }   // as a real host does
   res.setHeader('content-type', TYPES[extname(file)] ?? 'application/octet-stream').end(body)
 })
 await new Promise((r) => http.listen(0, r))
@@ -90,6 +92,12 @@ async function scenario(name, device, opts, run, path = '/?test') {
   if (opts.claude !== false) await page.addInitScript(fakeClaude, opts)
   const t0 = Date.now()
   try {
+    if (opts.mbps) {
+      const cdp = await context.newCDPSession(page)
+      await cdp.send('Network.enable')
+      await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: opts.mbps * 125000, uploadThroughput: opts.mbps * 125000 })
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: opts.slower ?? 4 })
+    }
     await page.goto((opts.host ?? base) + path)
     const app = opts.frame ? page.frames().find((f) => f.url().includes('?test')) ?? await page.waitForEvent('frameattached') : page
     const ready = () => app.waitForSelector('body[data-stage=ready]', { timeout: 60000 })
@@ -110,6 +118,44 @@ async function scenario(name, device, opts, run, path = '/?test') {
   await context.close()
 }
 
+
+// Opening on a slower line and a slower processor. The picture is drawn small, because this
+// machine has no graphics card: what is measured is everything that comes before the drawing.
+for (const mbps of [20, 50]) {
+  await scenario(`load-${mbps}`, { ...PHONE, deviceScaleFactor: 0.4 }, { mbps }, async ({ app, ready }) => {
+    await ready()
+    await app.waitForTimeout(500)
+    const got = await app.evaluate(() => ({ lines: amandaTest.timeline.text(), still: amandaTest.timeline.still, live: amandaTest.readings.data.onScreen, picture: !!document.querySelector('meta[name=theme-color]') && performance.getEntriesByName('amanda:still').length,
+      twice: Object.entries(performance.getEntriesByType('resource').reduce((n, e) => { if (e.encodedBodySize || e.transferSize) n[e.name] = (n[e.name] ?? 0) + (e.transferSize > 0 ? 1 : 0); return n }, {})).filter(([, n]) => n > 1).map(([n]) => n) }))
+    console.log(got.lines.map((l) => '      ' + l).join('\n'))
+    assert.deepEqual(got.twice, [], 'fetched twice: the early links in index.html do not match what the code asks for')
+    if (got.still != null) assert.ok(got.still < 1000, `the still picture took ${got.still} ms`)
+  })
+}
+
+// The still must be the live picture's own first frame: no jump when one takes over from the other.
+for (const [label, device] of [['phone', PHONE], ['short-phone', { ...PHONE, viewport: { width: 390, height: 690 } }], ['laptop', LAPTOP]]) {
+  await scenario(`still-matches-${label}`, device, {}, async ({ page, app, ready }) => {
+    if (!(await app.$('#still'))) return console.log('      no still in this build')
+    await app.evaluate(() => { delete document.body.dataset.still })   // which hides the still: here it is what is looked at
+    const hide = await app.addStyleTag({ content: 'header, footer, #amanda { display: none !important }' })
+    await app.waitForFunction(() => document.getElementById('still').complete)
+    const before = await page.screenshot({ path: join(shots, `still-${label}.png`) })
+    await hide.evaluate((e) => { e.textContent = 'header, footer, #still { display: none !important }' })
+    await ready(); await app.waitForTimeout(700)
+    const after = await page.screenshot({ path: join(shots, `still-${label}-live.png`) })
+    const off = await app.evaluate(async (urls) => {
+      const px = await Promise.all(urls.map(async (u) => { const i = new Image(); i.src = u; await i.decode(); const c = new OffscreenCanvas(i.width >> 1, i.height >> 1), g = c.getContext('2d'); g.drawImage(i, 0, 0, c.width, c.height); return g.getImageData(0, 0, c.width, c.height) }))
+      const { width: w, height: h } = px[0], grey = px.map(({ data: d }) => Float32Array.from({ length: w * h }, (_, i) => d[i * 4] * .3 + d[i * 4 + 1] * .6 + d[i * 4 + 2] * .1))
+      // her head, slid about: where do the two agree best?
+      const diff = (dx, dy) => { let s = 0, n = 0; for (let y = h * .15 | 0; y < h * .7; y += 2) for (let x = w * .25 | 0; x < w * .75; x += 2) { s += Math.abs(grey[0][y * w + x] - grey[1][(y + dy) * w + x + dx]); n++ } return s / n }
+      let best = [1e9]; for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const v = diff(dx, dy); if (v < best[0]) best = [v, dx * 2, dy * 2] }
+      return { grey: +diff(0, 0).toFixed(2), shift: best.slice(1) }
+    }, [before, after].map((b) => `data:image/png;base64,${b.toString('base64')}`))
+    console.log(`      still against live: ${off.grey} of 255 apart, best match shifted ${off.shift.join(', ')} px`)
+    assert.ok(off.grey < 6 && off.shift.every((v) => Math.abs(v) <= 2), JSON.stringify(off))
+  }, '/?test&still')
+}
 
 for (const [label, device] of [['phone', PHONE], ['laptop', LAPTOP]]) {
   await scenario(`talk-${label}`, device, {}, async ({ app, ready, shot, spoken, say, lines, state }) => {

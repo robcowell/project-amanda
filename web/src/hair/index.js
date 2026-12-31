@@ -20,9 +20,9 @@ export async function createHair({ assetBase = 'assets/', quality = 1, coverage 
 
   const u = { ...lightUniforms, // the studio is shared: move a light and the hair follows
     uOrigin: { value: new THREE.Vector3(...meta.origin) }, uExtent: { value: meta.extent }, uCentre: { value: new THREE.Vector3(...meta.centre) },
-    uLag: { value: new THREE.Vector3() }, uLean: { value: new THREE.Vector3() }, uTime: { value: 0 }, uPx: { value: .0003 }, uAtlas: { value: tex }, uHash: { value: coverage === 'hash' ? 1 : 0 }, uCount: { value: 0 }, uCap: { value: .93 }, uScalp: { value: new THREE.Vector3(.40, .245, .18) },
+    uLag: { value: new THREE.Vector3() }, uLean: { value: new THREE.Vector3() }, uTime: { value: 0 }, uPx: { value: .0003 }, uAtlas: { value: tex }, uHash: { value: coverage === 'hash' ? 1 : 0 }, uCount: { value: 0 }, uCap: { value: .93 }, uScalp: { value: new THREE.Vector3(.33, .225, .185) },
     uRim: { value: new THREE.Vector3(.8, .84, .9) },
-    uRootCol: { value: lin(colour.root || '#3a2a21') }, uTipCol: { value: lin(colour.tip || '#6d5441') }, uSpec: { value: 1 }, uGloss: { value: 1 },
+    uRootCol: { value: lin(colour.root || '#0f0c0e') }, uTipCol: { value: lin(colour.tip || '#231c1f') }, uSpec: { value: 1 }, uShine: { value: new THREE.Vector3(.125, .14, .16) }, uSkinMap: { value: occ }, uHang: { value: new THREE.Vector2(-7.5, 5.5) }, uGloss: { value: 1 },
   };
   const M = (vs, fs, o) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: u, side: THREE.DoubleSide, ...o });
   const geo = (attrs, idx) => { const g = new THREE.BufferGeometry(); for (const k in attrs) g.setAttribute(k, attrs[k]); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 24); return g; };

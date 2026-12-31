@@ -1,4 +1,4 @@
-// Learns align-table.js from the voice itself: node tools/voice/train-align.mjs EDITED_FP32.onnx voices.bin WORKDIR
+// Learns align-table.js from the voice itself: node tools/voice/train-align.mjs EDITED_FP32.onnx voices.bin WORKDIR [--reuse]   for the one voice named here
 // Starts from the model's own durations (moved by the measured lead), then settles by re-aligning and re-averaging.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -11,7 +11,7 @@ const [model, voices, work] = process.argv.slice(2), here = new URL('.', import.
 const TEXT = readFileSync(here + 'sentences.txt', 'utf8').split('\n').filter(Boolean)
 mkdirSync(work, { recursive: true })
 const made = TEXT.map((t) => deviceInput(t)); writeFileSync(work + '/in.json', JSON.stringify(made.map((m) => m.input)))
-if (!process.argv.includes('--reuse')) execFileSync('python3', [here + 'render.py', model, voices, work + '/in.json', work], { stdio: 'inherit' })
+if (!process.argv.includes('--reuse')) execFileSync('python3', [here + 'render.py', model, voices, work + '/in.json', work, '--voice', 'Rosie'], { stdio: 'inherit' })
 const data = made.map((m, n) => { const b = readFileSync(`${work}/${n}.f32`), x = level(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))); return { x, feats: features(x), phones: timesFrom(m.phones, m.owner, JSON.parse(readFileSync(`${work}/${n}.json`)), 25).phones } })
 
 function learn(segments) {

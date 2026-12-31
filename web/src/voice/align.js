@@ -1,9 +1,9 @@
 // Where each phone really is in the sound. The model says how long it gave each symbol, but what is heard runs about
-// 70 ms ahead of that, and the last sound of a phrase is credited with the silence after it. So the model's durations
+// 60 ms ahead of that, and the last sound of a phrase is credited with the silence after it. So the model's durations
 // are the starting point, and a small forced alignment against the sound itself settles the boundaries.
 // The table in align-table.js was learned by tools/voice/train-align.mjs from this same voice.
 
-export const HOP = 120, WIN = 480, N = 512, STEP = 5, LEAD_MS = 70;   // 24 kHz: 5 ms steps, 20 ms window
+export const HOP = 120, WIN = 480, N = 512, STEP = 5, LEAD_MS = 60;   // 24 kHz: 5 ms steps, 20 ms window
 const EDGES = [60, 180, 320, 480, 700, 1000, 1400, 1900, 2500, 3300, 4400, 6000, 9500]; export const DIM = (EDGES.length - 1) * 2 + 1;
 const SPLIT = new Set(['P', 'T', 'K', 'B', 'D', 'G', 'CH', 'JH']);    // shut, then let go
 export const statesOf = (p) => (SPLIT.has(p) ? [p + '<', p + '>'] : [p]);

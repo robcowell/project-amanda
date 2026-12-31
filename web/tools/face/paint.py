@@ -49,7 +49,7 @@ def paint(X, n, sd):
     front = ss(1, 5, z)
     # --- masks
     pl = Path(lipO[:, :2]).contains_points(X[:, :2]); dl, _ = cKDTree(lipO[:, :2]).query(X[:, :2]); sl = np.where(pl, dl, -dl) - .085 - .05 * (y < -3.4) + .022 * fbm(X, 3.2, 2) ; zl = np.interp(ax, [0, 1, 2, 2.5], [10.6, 10.4, 9.7, 9.4])
-    lip = ss(-.10, .12, sl - .05 * ss(1.4, 2.4, ax)) * (z > zl - .8); upper = y > np.interp(x, L[[60, 61, 62, 63, 64], 0], (L[[60, 61, 62, 63, 64], 1] + L[[60, 67, 66, 65, 64], 1]) / 2)
+    lip = ss(-.17, .19, sl + .045 * fbm(X, 7., 3, .7, 1) - .05 * ss(1.4, 2.4, ax)) * (z > zl - .8); upper = y > np.interp(x, L[[60, 61, 62, 63, 64], 0], (L[[60, 61, 62, 63, 64], 1] + L[[60, 67, 66, 65, 64], 1]) / 2)
     du, _ = tU.query(X); dlo, _ = tL.query(X); 
     nosem = blob(X, nose + [0, .3, -.4], (1.5, 1.5, 2.2)); alae = blobs(X, mir(1.35, .15, 10.6), (.75, .8, 1.0)); cheek = blobs(warp, mir(4.3, .6, 8.6), (2.5, 1.9, 3.)); chinm = blob(warp, chin + [0, .9, .3], (1.5, 1.2, 2)); ears = ss(7.0, 7.6, ax) * (y < 5) * (y > -2) * (z < 3)
     under = blobs(X, mir(2.9, 1.75, 9.3), (1.5, .55, 1.6)); inner = blobs(X, mir(1.55, 3.1, 9.0), (.55, .7, 1.)); lids = blobs(X, mir(3.1, 4.55, 9.2), (1.7, .55, 1.4)); fore = ss(6.5, 8, y) * front; peri = np.exp(-np.maximum(-sl, 0) / .5) * (1 - lip) * front; phil = blob(X, (0, -1.6, 11.8), (.55, .6, 1.2))
@@ -73,8 +73,8 @@ def paint(X, n, sd):
     c = base * np.exp(-h[:, None] * sb - e[:, None] * se - blue[:, None] * bl)
     # lips
     ang = x * 6.2 + .9 * fbm(X, 1.6, 2); crease = 1 - np.abs(2 * ((ang + .55 * fbm(X * [1, .35, .35], 3.2, 3, k=1)) % 1) - 1); crease2 = 1 - np.abs(2 * ((x * 15 + 1.5 * fbm(X * [1, .4, .4], 4., 2, k=2)) % 1) - 1)
-    deep = np.where(upper, .10, 0.); wetl = ss(.12, .60, sl)
-    lc = np.array([.55, .190, .178]) * np.exp(-(deep + .34 * wetl + .10 * fbm(X, 4, 3) + .10 * crease ** 4 + .05 * micro)[:, None] * np.array([.8, 1.5, 1.3])); c = c * (1 - lip[:, None] * .84) + lc * lip[:, None] * .84
+    deep = np.where(upper, .02, 0.); wetl = ss(.12, .60, sl)
+    lc = np.array([.585, .238, .212]) * np.exp(-(deep + .34 * wetl + .10 * fbm(X, 4, 3) + .15 * crease ** 4 + .06 * crease2 ** 6 + .05 * micro)[:, None] * np.array([.8, 1.5, 1.3])); mixl = (lip * (.78 + .10 * fbm(X, 2.2, 3, .6, 2)))[:, None]; c = c * (1 - mixl) + lc * mixl
     c *= (1 + .035 * np.exp(-((sl + .06) / .05) ** 2) * front * (z > zl - .8))[:, None]
     # lid margins, lash line, brow shade
     wl = np.exp(-(np.minimum(du, dlo) / .07) ** 2); c = c * (1 - .35 * wl[:, None] * np.array([.4, .75, .7])); c *= (1 - .72 * np.exp(-(du / .075) ** 2) * [.85, .9, .95][0])[:, None] ** 1.0; c *= (1 - .16 * np.exp(-(dlo / .05) ** 2))[:, None]

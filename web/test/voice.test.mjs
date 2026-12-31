@@ -51,6 +51,10 @@ test('the packed voice opens in this code as it was packed', { skip: !existsSync
   const u = unpack(b); assert.equal(seen, m.model.reduce((s, [, n]) => s + n, 0)); assert.equal(u.model.length, u.head.total); assert.equal(u.style.length, 400 * 256); assert.ok(u.style.every(Number.isFinite))
   for (const [f, n] of [...m.model, ...m.runtime]) { assert.ok(n < 16e6); assert.equal(readFileSync(new URL(f, assets)).length, n) }
 })
+test('the pause after a piece is whole even when the model made none of it', () => {
+  const ph = phonesFor('Yes.'), { ids, owner } = toTokens(ph), x = Float32Array.from({ length: 12000 }, (_, i) => .3 * Math.sin(i / 20)), s = shape(x, ph, owner, ids.map(() => 20 / ids.length)), last = s.phones.filter((p) => p.p !== 'SIL').at(-1)
+  assert.ok(Math.abs(s.durationMs - last.t1 - 340) < 2); assert.equal(s.samples.at(-1), 0); assert.equal(s.phones.at(-1).p, 'SIL'); assert.equal(s.phones.at(-1).t1, s.durationMs)
+})
 test('alignment keeps order and survives silence', () => {
   const x = new Float32Array(24000), ph = phonesFor('Yes, no.'), { ids, owner } = toTokens(ph), f = ids.map(() => 40 / ids.length)
   const s = shape(x, ph, owner, f); let at = 0; for (const p of s.phones) { assert.ok(p.t0 >= at && p.t1 >= p.t0); at = p.t0 }
@@ -65,7 +69,7 @@ test('the track of a line in several pieces: one smooth movement, with closures 
   let last = k.sample(-50), most = 0; for (let ms = -45; ms <= k.durationMs + k.tailMs; ms += 5) { const s = k.sample(ms); if (Math.abs(ms - join) < 60) most = Math.max(most, Math.abs(s.jawOpen - last.jawOpen)); last = s } assert.ok(most < .06, `jaw jumps ${most}`)
   const before = k.durationMs; u.parts[1].ms += 200; u.parts[1].track = null; v.lay(u); assert.equal(u.track, k); assert.equal(k.durationMs, before + 200); v.dispose()
 })
-test('levelling is loud and never clips', () => { const x = Float32Array.from({ length: 24000 }, (_, i) => Math.sin(i / 20) * (i > 8000 && i < 9000 ? 1.2 : .3)), y = level(x.slice()); assert.ok(Math.max(...y) <= .935 && Math.min(...y) >= -.935); assert.ok(Math.abs(y[20000] / x[20000] - 1.35) < .01) })
+test('levelling is loud and never clips', () => { const x = Float32Array.from({ length: 24000 }, (_, i) => Math.sin(i / 20) * (i > 8000 && i < 9000 ? 1.2 : .3)), y = level(x.slice()); assert.ok(Math.max(...y) <= .935 && Math.min(...y) >= -.935); assert.ok(Math.abs(y[20000] / x[20000] - 1.75) < .01) })
 test('silent voice: order, position, words, heard text', async () => {
   const v = await createVoice({ prefer: ['silent'] }), log = []; v.on('start', (d) => log.push(['start', d.id, d.track.words.length, d.durationMs > 200])); v.on('end', (d) => log.push(['end', d.id]))
   v.say({ id: 'a', text: 'Hi.' }); v.say({ id: 'b', text: 'How are you today, my friend?' }); assert.equal(v.kind, 'silent'); assert.equal(v.exact, false)

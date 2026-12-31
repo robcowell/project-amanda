@@ -5,11 +5,12 @@ import { isVowel } from '../mouth/timing.js';
 import { toTokens } from './tokens.js';
 import { splitPhrases } from './phrases.js';
 
-export const ACCENT = 'gb', PRIOR = 1.14;          // about 157 words a minute in replies. At .88 it was 129, and the first person to hear her said slow
+export const ACCENT = 'gb', PRIOR = .95; // about 175 words a minute in replies, Rosie being a quick talker. Bella at 125 to 130 was heard as slow; 175 was chosen by ear
 // Longest stretch, in 25 ms frames, that the model may give to a pause; it likes the best part of a second before a phrase.
-const LEAD = 3, TAIL = 2, PAUSE = { ',': 9, ';': 11, ':': 11, '—': 11, '…': 16, '.': 16, '!': 16, '?': 16 }, LAST = 8;
-// The last sound before a pause is credited with much of the silence too. She is inaudible well before this.
-const FINAL = { vowel: 15, other: 10 };
+const LEAD = 3, TAIL = 1, PAUSE = { ',': 9, ';': 11, ':': 11, '—': 11, '…': 16, '.': 16, '!': 16, '?': 16 }, LAST = 1;
+// The last sound before a pause is credited with much of the silence too. She is inaudible well before this. At the very end
+// it is held tighter, because silence takes as long to make as speech and shape.js can add it for nothing.
+const FINAL = { vowel: 15, other: 10 }, END = { vowel: 10, other: 6 };
 const PACE = { concerned: .94, considering: .95, serious: .95, uncertain: .96, surprised: 1.04, enthusiastic: 1.06 };
 
 /** text -> what the model needs, plus the phones that its answer will put times on. */
@@ -18,7 +19,7 @@ export function deviceInput(text, { rate = 1, preset } = {}) {
   const min = ids.map(() => 1), max = ids.map(() => 1e4);
   owner.forEach((o, k) => {
     if (o < 0) max[k] = LEAD; else if (o >= n) max[k] = TAIL;
-    else if (phones[o].p !== 'SIL') { if (o === n - 1 || phones[o + 1].p === 'SIL') max[k] = isVowel(phones[o].p) ? FINAL.vowel : FINAL.other; } else max[k] = o === n - 1 ? LAST : PAUSE[phones[o].punct] ?? 9;
+    else if (phones[o].p !== 'SIL') { if (o === n - 1 || phones[o + 1].p === 'SIL') max[k] = (o >= n - 2 ? END : FINAL)[isVowel(phones[o].p) ? 'vowel' : 'other']; } else max[k] = o === n - 1 ? LAST : PAUSE[phones[o].punct] ?? 9;
   });
   return { phones, owner, input: { ids, min, max, speed: PRIOR * rate * (PACE[preset] ?? 1), chars: text.length } };
 }
@@ -26,7 +27,7 @@ export function deviceInput(text, { rate = 1, preset } = {}) {
 export class DeviceVoice {
   constructor({ base, player, rate = 1, onProgress = () => {}, onState = () => {}, WorkerImpl = globalThis.Worker, tooSlow = .95, loadMs = 120000 }) {
     Object.assign(this, { base, player, rate, onProgress, onState, WorkerImpl, tooSlow, loadMs });
-    this.kind = 'device'; this.exact = true; this.group = 'samples'; this.state = 'idle'; this.jobs = new Map(); this.key = 0; this.stats = {}; this.waiting = []; this.scale = .9;
+    this.kind = 'device'; this.exact = true; this.group = 'samples'; this.state = 'idle'; this.jobs = new Map(); this.key = 0; this.stats = {}; this.waiting = []; this.scale = 1.09;
     if (!WorkerImpl || !globalThis.WebAssembly || !globalThis.DecompressionStream || !player.Ctx) this.fail('not supported by this browser');
     else if (globalThis.navigator?.connection?.saveData) this.fail('data saver is on');
     else if (globalThis.navigator?.deviceMemory && navigator.deviceMemory < 2) this.fail('too little memory');
@@ -37,7 +38,7 @@ export class DeviceVoice {
   async load() {
     if (this.state !== 'idle') return; this.state = 'loading';
     try {
-      const r = await fetch(this.base + 'voice.json'); if (!r.ok) throw new Error('voice.json: ' + r.status); const manifest = await r.json();
+      const r = await fetch(this.base + 'voice.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('voice.json: ' + r.status); const manifest = await r.json();
       const go = (w) => { this.worker = w; w.onmessage = ({ data }) => { this.alive = true; this.heard(data); }; w.onerror = (e) => this.stumbled(e, go); this.begin(manifest); };
       this.timer = setTimeout(() => this.state === 'loading' && this.fail('took too long to arrive'), this.loadMs);
       let w; try { w = new this.WorkerImpl(this.base + 'voice-worker.js'); } catch { w = null; }

@@ -3,17 +3,20 @@ import { LIGHT_GLSL } from '../face/light.js';
 const VCOMMON = /* glsl */`
 uniform vec3 uOrigin, uCentre, uLag, uLean; uniform float uExtent, uTime;
 vec3 unq(vec3 q){ return uOrigin + q * uExtent; }
-// late following and gravity for anything loose; never pushed into the head
+uniform sampler2D uSkinMap; uniform vec2 uHang;
+// how far from the skull centre the skin is in direction d (blue of the skin map)
+float skinAt(vec3 d){ return texture2D(uSkinMap, vec2(atan(d.x, d.z) / 6.2831853 + .5, asin(clamp(d.y, -1., 1.)) / 3.1415927 + .5)).b * 14. + 4.; }
+// Hanging hair swings as one body, more the further down it is; flex is extra give for loose single hairs. Then it is kept off the skin.
 vec3 sway(vec3 p, float flex, float seed){
-  if(flex < .004) return p;
-  vec3 r = p - uCentre; float k = flex * (.75 + .5 * seed);
-  vec3 d = cross(uLag, r) * k + uLean * k * 4.5;
-  d += vec3(sin(uTime * 1.1 + seed * 40.), 0., cos(uTime * .83 + seed * 31.)) * .035 * flex;
-  vec3 n = normalize(vec3(r.x, 0., r.z)); d -= n * min(dot(d, n), 0.) * .85;
-  return p + d;
+  float h = 1. - smoothstep(uHang.x, uHang.y, p.y); float k = (h * (.4 + .6 * h) + flex * .35) * (.86 + .28 * seed);
+  if(k < .003) return p;
+  vec3 r = p - uCentre, d = cross(uLag, r) * k + uLean * k * 4.5;
+  d += vec3(sin(uTime * 1.1 + seed * 5. + p.y * .35), 0., cos(uTime * .83 + seed * 4. + p.y * .3)) * .03 * k;
+  vec3 q = r + d; float l = length(q); vec3 n = q / l; float room = min(length(r) - skinAt(normalize(r)), .30);  // it may come as close as it already was, or 3 mm
+  return uCentre + n * max(l, mix(0., skinAt(n) + max(room, .06), min(1., dot(d, d) * 400.)));
 }`;
 const SHADE = /* glsl */`${LIGHT_GLSL}
-uniform vec3 uRim, uRootCol, uTipCol; uniform float uSpec, uGloss;
+uniform vec3 uRim, uRootCol, uTipCol, uShine; uniform float uSpec, uGloss;
 float hash1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
 float lobe(vec3 T, vec3 H, float e){ float d = dot(T, H); float s = sqrt(max(0., 1. - d * d)); return smoothstep(-1., -.15, d) * pow(s, e); }
 // T runs root to tip, N out of the head. id and deep come from the strand atlas; ao and sun are baked per vertex.
@@ -29,8 +32,8 @@ vec3 hairShade(vec3 T, vec3 N, vec3 V, float id, float deep, float ao, float sun
   float jit = (id - .5) * .36, vis = smoothstep(-.2, .5, nl), spark = .35 + 1.3 * hash1(floor(id * 61.) + 5.);
   vec3 H = normalize(uKeyDir + V), sheen = sqrt(base);
   float r1 = lobe(normalize(T + N * (-.11 + jit)), H, 95. * uGloss), r2 = lobe(normalize(T + N * (.15 + jit * 1.5)), H, 14. * uGloss);
-  c += uKeyCol * uSpec * vis * s * (vec3(.17, .162, .15) * r1 * spark + mix(base, vec3(dot(base, vec3(.4))), .2) * sheen * 2.3 * r2 * spark);
-  for(int i = 1; i < 3; i++){ vec3 L = uAmDir[i], h = normalize(L + V); float v = clamp(dot(N, L) * .7 + .3, 0., 1.); c += uAmCol[i] * uSpec * a * v * (vec3(.045) * lobe(normalize(T + N * (-.09 + jit)), h, 40.) + base * .45 * lobe(normalize(T + N * (.13 + jit)), h, 10.)); }
+  c += uKeyCol * uSpec * vis * s * (uShine * r1 * spark + mix(base, vec3(dot(base, vec3(.4))), .2) * sheen * 2.3 * r2 * spark);
+  for(int i = 1; i < 3; i++){ vec3 L = uAmDir[i], h = normalize(L + V); float v = clamp(dot(N, L) * .7 + .3, 0., 1.); c += uAmCol[i] * uSpec * a * v * (uShine * .27 * lobe(normalize(T + N * (-.09 + jit)), h, 40.) + base * .45 * lobe(normalize(T + N * (.13 + jit)), h, 10.)); }
   // light from behind comes through the thin edge of the hair
   float rim = pow(max(0., 1. - nv), 2.2);
   for(int i = 4; i < 6; i++) c += uAmCol[i] * base * sheen * 2.2 * rim * mix(.3, 1., a) * exp(2.5 * (dot(-V, uAmDir[i]) - 1.));

@@ -5,11 +5,12 @@
 <title>Meet Amanda</title>
 <meta name="claude:search" content="A talking digital human you meet full screen: a lifelike animated woman, clearly labelled as an AI, who looks up, says hello and holds a spoken conversation. You tap to start, type or dictate, and she answers aloud with word-by-word captions; tap her to interrupt. Soft, bright portrait look. Also called a virtual human, talking avatar or 3D AI character, with a small panel of speed readings for your phone.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#e3ecf2">
+<!--SKY-->
 <!--STYLE-->
 </head>
 <body data-stage="loading">
 <main id="stage">
+  <!--STILL-->
   <canvas id="amanda" aria-hidden="true"></canvas>
   <button id="touch" aria-label="Stop Amanda talking" tabindex="-1" hidden></button>
 
@@ -18,16 +19,11 @@
     <button id="open" type="button" aria-haspopup="dialog">Test readings</button>
   </header>
 
-  <div id="loading">
-    <h1>Amanda</h1>
-    <div role="progressbar" aria-label="Loading Amanda" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><i></i></div>
-    <p id="loadnote">Getting ready</p>
-  </div>
-
   <footer>
     <p id="notice" role="status"></p>
     <p id="caption" aria-hidden="true"></p>
-    <button id="hello" type="button">Say hello</button>
+    <div id="bar" class="sr" role="progressbar" aria-label="Getting Amanda ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    <button id="hello" type="button" disabled>Getting ready</button>
     <form id="talk" autocomplete="off">
       <button id="mic" type="button" aria-label="Speak instead of typing" aria-pressed="false" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
@@ -55,6 +51,10 @@
   </fieldset>
   <p>These are measured on the device you are holding.</p>
   <dl id="numbers"></dl>
+  <details id="opening">
+    <summary>Opening the page, step by step</summary>
+    <ol id="steps"></ol>
+  </details>
   <h3>Ten-minute run</h3>
   <p id="runnote">Leave this page open and the screen on. She says a practice line every 30 seconds, and the frame rate is written down each time.</p>
   <button id="run" type="button">Start 10-minute run</button>

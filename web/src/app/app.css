@@ -1,4 +1,4 @@
-:root { color-scheme: light; --ink: #1d2a33; --soft: #51626e; --sky: #e3ecf2; --blush: #c2475a;
+:root { color-scheme: light; --ink: #1d2a33; --soft: #51626e; --blush: #c2475a;
   --l: max(16px, env(safe-area-inset-left, 0px)); --r: max(16px, env(safe-area-inset-right, 0px)) }
 * { box-sizing: border-box; min-width: 0; margin: 0 }
 [hidden] { display: none !important }
@@ -11,8 +11,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 
 /* Sized from visualViewport, so an open keyboard shortens the room instead of covering it. */
-#stage { position: fixed; left: 0; right: 0; top: var(--vt, 0px); height: var(--vh, 100%); overflow: hidden; background: linear-gradient(#dce8f0, #f6f3f1) }
-#amanda { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .9s ease-out }
+#stage { position: fixed; left: 0; right: 0; top: var(--vt, 0px); height: var(--vh, 100%); overflow: hidden; background: linear-gradient(var(--sky), var(--sky-mid) 35%, var(--sky-low) 70%) }
+/* Her still picture is the live one's opening pose, cropped to sit exactly under it: see tools/still.mjs. */
+#still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% var(--fixed) }
+#amanda { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .3s linear }
 body:not([data-stage=loading]) #amanda { opacity: 1 }
 #touch { position: absolute; inset: 0; width: 100%; background: none }
 
@@ -22,17 +24,9 @@ header { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-c
 #ai strong { padding: 2px 8px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600 }
 #open { pointer-events: auto; flex: none; padding: 0 14px; border-radius: 99px; background: #ffffffa8; font-size: 14px }
 
-#loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; transition: opacity .6s }
-#loading h1 { font-size: 44px; line-height: 1.05; font-weight: 300; letter-spacing: -.01em }
-#loading p { color: var(--soft) }
-#bar { width: min(240px, 60vw); height: 3px; border-radius: 3px; background: #fff; overflow: hidden }
-#bar i { display: block; height: 100%; width: 100%; background: var(--ink); transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform .25s }
-body:not([data-stage=loading]) #loading { opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s }
-
 footer { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; gap: 14px; pointer-events: none;
-  padding: 72px var(--r) max(16px, env(safe-area-inset-bottom, 0px)) var(--l); background: linear-gradient(#f6f8fa00, #f6f8fab0 46%, #f6f8fae0) }
+  padding: 72px var(--r) max(16px, env(safe-area-inset-bottom, 0px)) var(--l); background: linear-gradient(transparent, color-mix(in srgb, var(--veil) 69%, transparent) 46%, color-mix(in srgb, var(--veil) 88%, transparent)) }
 body[data-keys] footer { padding-bottom: 10px }
-body[data-stage=loading] footer { visibility: hidden }
 footer > button, footer form { pointer-events: auto }
 #caption { max-width: 32em; font-size: clamp(20px, 1.05rem + 1vw, 28px); line-height: 1.32; text-align: center; text-wrap: balance; color: #1d2a33a6; min-height: 1.32em; max-height: 5.28em; overflow: hidden }
 #caption .on { color: var(--ink) }
@@ -44,6 +38,9 @@ footer > button, footer form { pointer-events: auto }
 
 #hello { padding: 0 40px; min-height: 60px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 20px; font-weight: 500; box-shadow: 0 10px 30px #1d2a3340 }
 #hello:hover { background: #2b3d49 }
+/* Until she can speak, the button shows how far along she is, in the place it will be tapped. */
+#hello:disabled { cursor: default; color: var(--ink); background: linear-gradient(90deg, #ffffff 50%, #ffffffa6 50%) calc(100% - var(--done, 0) * 100%) 0 / 200% 100%; box-shadow: 0 6px 28px #1d2a3318; transition: background-position .25s }
+#hello[aria-busy=true] { opacity: .75 }
 #talk { width: min(620px, 100%); display: flex; align-items: flex-end; gap: 4px; padding: 6px; border-radius: 30px; background: #fff; box-shadow: 0 6px 28px #1d2a3324 }
 #talk:focus-within { box-shadow: 0 6px 28px #1d2a3324, 0 0 0 2px #1c6fb8 }
 #say { flex: 1; resize: none; border: 0; outline: 0; background: none; font-size: 16px; line-height: 24px; padding: 10px 12px; max-height: 120px }
@@ -68,7 +65,7 @@ dt { color: var(--soft); flex: 1 1 45% } dd { flex: 0 1 auto; max-width: 58%; te
 #run { background: #e3ecf2; color: var(--ink) }
 #runlog { padding: 0; list-style: none; font-variant-numeric: tabular-nums } #runlog li { display: grid; grid-template-columns: 3.5em 1fr 7.5em; align-items: center; gap: 10px; padding: 3px 0; font-size: 15px }
 #runlog i { height: 8px; border-radius: 4px; background: #5f93b3; width: var(--w) } #runlog span:last-child { text-align: right }
-.copy, #voices { margin-top: 14px; border-top: 1px solid #e4eaee }
+.copy, #voices, #opening { margin-top: 14px; border-top: 1px solid #e4eaee }
 summary { min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; cursor: pointer; list-style: none }
 summary::-webkit-details-marker { display: none } summary::after { content: ""; width: 8px; height: 8px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px) } [open] > summary::after { transform: rotate(225deg) translate(-2px, -2px) }
 fieldset { border: 0; padding: 0; margin-top: 8px } #pace { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 14px } #pace legend { font-weight: 600 } #pace label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer } #pace input { width: 22px; height: 22px; accent-color: var(--ink) } .voice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 4px 0 }
@@ -76,6 +73,8 @@ fieldset { border: 0; padding: 0; margin-top: 8px } #pace { display: flex; flex-
 .voice p { flex-basis: 100%; margin: -4px 0 6px; font-size: 14px } .voice label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer } .voice input { width: 22px; height: 22px; accent-color: var(--ink) }
 .copy { display: flex; align-items: center; gap: 14px; flex-wrap: wrap } #copied { margin-top: 12px; color: var(--soft) }
 #plain { width: 100%; height: 140px; margin-top: 12px; padding: 10px; font: 16px/1.4 ui-monospace, monospace; border: 1px solid #c8d3da; border-radius: 12px }
+#steps { padding: 0; list-style: none; font-size: 14px; font-variant-numeric: tabular-nums } #steps li { padding: 5px 0 5px 4.2em; text-indent: -4.2em; overflow-wrap: anywhere }
+[data-still] :is(header, footer, #still) { display: none !important }
 body[data-embed] #open { display: none }
 /* A short window (a phone on its side, or with its keyboard up) keeps her face clear. */
 @media (max-height: 480px) { footer { gap: 8px; padding-top: 40px } #caption { font-size: 18px; max-height: 2.64em } #hello { min-height: 48px } body:not([data-practice]) #ai span { display: none } body:not([data-practice]) #ai { padding-right: 5px } }

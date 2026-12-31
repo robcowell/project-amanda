@@ -6,9 +6,9 @@ made: a quarter of the download, and the arithmetic stays float, which is about 
 model here (dynamic quantisation). One graph edit: two extra inputs, dur_min and dur_max, clamp each symbol's length, so
 silence at the ends is neither waited for nor synthesised.
 
-  python3 pack.py MODEL.onnx voices.bin OUTDIR --voice Bella
+  python3 pack.py MODEL.onnx voices.bin OUTDIR --voice Rosie
 """
-import argparse, gzip, json, os
+import argparse, glob, gzip, hashlib, json, os
 import numpy as np, onnx
 from onnx import helper, numpy_helper as nh, TensorProto
 
@@ -40,7 +40,7 @@ def quant(a, bits=8):
     return best
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('model'); p.add_argument('voices'); p.add_argument('out'); p.add_argument('--voice', default='Bella'); p.add_argument('--fp32'); p.add_argument('--roundtrip')
+    p = argparse.ArgumentParser(); p.add_argument('model'); p.add_argument('voices'); p.add_argument('out'); p.add_argument('--voice', default='Rosie'); p.add_argument('--fp32'); p.add_argument('--roundtrip')
     a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
     m = onnx.load(a.model); edit(m); onnx.checker.check_model(m)
     big = []
@@ -66,9 +66,10 @@ def main():
     head = json.dumps(dict(v=1, total=len(raw), skeleton=len(sk), tensors=tensors, style=[len(v), 256], voice=a.voice, sampleRate=24000, frame=600), separators=(',', ':')).encode()
     head += b' ' * (-(len(head) + 8) % 4)
     body = b'AMV1' + len(head).to_bytes(4, 'little') + head + sk + b''.join(parts) + vs.astype(np.float32).tobytes() + vq.tobytes()
-    z = gzip.compress(body, 9, mtime=0); files = []
+    z = gzip.compress(body, 9, mtime=0); files = []; tag = next(h for h in (hashlib.sha256(z).hexdigest()[k:k + 8] for k in range(56)) if any(c.isdigit() for c in h))
+    for f in glob.glob(os.path.join(a.out, 'amanda-voice.*bin')): os.remove(f)  # the name changes with the voice, so no cache can mix two
     for k in range(0, len(z), PART):
-        f = f'amanda-voice.{len(files)}.bin'; open(os.path.join(a.out, f), 'wb').write(z[k:k + PART]); files.append([f, len(z[k:k + PART])])
+        f = f'amanda-voice.{tag}.{len(files)}.bin'; open(os.path.join(a.out, f), 'wb').write(z[k:k + PART]); files.append([f, len(z[k:k + PART])])
     print('body', len(body), 'gz', len(z), files); json.dump(dict(model=files, voice=a.voice), open(os.path.join(a.out, 'voice.json'), 'w'))
 
 if __name__ == '__main__': main()

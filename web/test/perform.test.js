@@ -127,6 +127,59 @@ test('she looks at you while her head moves', () => {
   assert.ok(Math.max(...yaw) - Math.min(...yaw) > 3, 'and the head really was moving');
 });
 
+test('while she talks she is mostly on you, and looks away only briefly', () => {
+  const mouth = (t) => ({ jawOpen: 0.05 + 0.1 * Math.abs(Math.sin(t * 9)) });
+  let on = 0; let all = 0; let longest = 0; let glances = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const engine = new PresenceEngine({ seed });
+    const composer = createComposer();
+    let run = 0;
+    for (let i = 0; i < 14 * 30; i++) {
+      const t = i / 30;
+      if (i === 60) engine.handle(event('gaze.set_target', { target: 'slightly_right', hold_ms: 900 }), t);
+      if (i === 90) engine.handle(event('speech.started', { utterance_id: 'u' }), t);
+      const f = composer.composeFrame(engine.tick(t), i < 90 ? null : mouth(t));
+      if (t < 3) continue;
+      const looking = gazeError(f.eyes, f.head, VIEWER) < 3;
+      if (t > 3.25 && t < 4.3) assert.ok(looking, `seed ${seed}: she opens looking at you, ${t}`);
+      all += 1; on += looking;
+      if (looking) { if (run > 6) glances += 1; run = 0; } else run += 1;
+      longest = Math.max(longest, run / 30);
+    }
+  }
+  console.log(`  on you ${(100 * on / all).toFixed(0)}% of the time, longest away ${longest.toFixed(2)} s, ${(glances / 60).toFixed(1)} glances in 11 s`);
+  assert.ok(longest <= 1.05);
+  assert.ok(on / all > 0.75 && glances > 60, 'and she does glance: a stare is no better');
+});
+
+test('a pause or the last word of a phrase brings her eyes back', () => {
+  for (const cue of ['pause', 'landing']) {
+    const engine = new PresenceEngine({ seed: 3 });
+    const composer = createComposer();
+    let away = 0;
+    for (let i = 0; i < 60 * 5; i++) {
+      const t = i / 60;
+      if (i === 6) { engine.handle(event('speech.started', { utterance_id: 'u' }), t); engine.handle(event('gaze.set_target', { target: 'user', hold_ms: 9000 }), t); }
+      if (i === 180) engine.handle(event('gaze.set_target', { target: 'slightly_left', hold_ms: 9000 }), t);
+      const cued = t > 3.1;
+      const f = composer.composeFrame(engine.tick(t), { jawOpen: cued && cue === 'pause' ? 0 : 0.1 },
+        { accent: { brow: 0, nod: cued && cue === 'landing' ? 0.7 : 0 } });
+      if (gazeError(f.eyes, f.head, VIEWER) > 3) away += 1 / 60;
+    }
+    assert.ok(away > 0.25 && away < 0.6, `${cue}: away ${away} s`);
+  }
+});
+
+test('the tongue goes straight through', () => {
+  const said = { tongueUp: 0.83, tongueOut: 0.41, jawOpen: 0.1 };
+  for (const preset of PRESETS) {
+    const { curves } = still(preset, 0.45, { mouth: said });
+    assert.equal(curves.tongueUp, 0.83);
+    assert.equal(curves.tongueOut, 0.41);
+  }
+  assert.equal(still('warm', 0.45).curves.tongueUp, 0);
+});
+
 test('a glance: eyes first, head after, eyes settle where Rob tuned them', () => {
   const frames = play([
     [0, event('gaze.set_target', { target: 'user', hold_ms: 9000 })],

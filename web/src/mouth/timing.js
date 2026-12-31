@@ -17,7 +17,9 @@ export const base = p => String(p || '').toUpperCase().replace(/\d$/, '');
 export const isVowel = p => VOWEL.has(base(p));
 export const isPause = p => { const b = base(p); return !D[b]; };
 
-/** phones -> [{p,stress,word,punct?,t0,t1}] in ms. `durationMs` is the whole length including inner pauses. */
+const BURST = { P: .68, B: .72 }; // how far through a p or b the lips let go, when the voice has not said
+
+/** phones -> [{p,stress,word,punct?,t0,t1,burst?}] in ms. `durationMs` is the whole length including inner pauses. */
 export function timePhones(phones, { durationMs, rate = 1, leadMs = 0 } = {}) {
   const n = phones.length, dur = new Float64Array(n), fl = new Float64Array(n);
   let lastVowelToPause = false;
@@ -46,7 +48,7 @@ export function timePhones(phones, { durationMs, rate = 1, leadMs = 0 } = {}) {
   }
   if (durationMs > 0) fit(dur, fl, durationMs); else if (rate !== 1) { let s = 0; for (const v of dur) s += v; fit(dur, fl, s / Math.max(.2, rate)); }
   const out = new Array(n); let t = leadMs;
-  for (let i = 0; i < n; i++) { const t0 = t; t += dur[i]; out[i] = { ...phones[i], t0, t1: t }; }
+  for (let i = 0; i < n; i++) { const t0 = t; t += dur[i]; out[i] = { ...phones[i], t0, t1: t }; const b = BURST[base(phones[i].p)]; if (b) out[i].burst = b; }
   return out;
 }
 // Shorter: take from what each phone has above its floor first, then scale everything. Longer: stretch vowels and pauses most.

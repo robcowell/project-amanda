@@ -34,5 +34,5 @@ test('gravity follows a tilted head', () => { const s = new HairSpring(); s.upda
 test('the baked key shadow still matches the studio light', () => {
   const nums = (t) => t.split(',').map(Number), read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
   const a = nums(/key=\[([^\]]+)\]/.exec(read('../tools/hair/head.py'))[1]), b = nums(/dir: \[([^\]]+)\]/.exec(read('../src/face/light.js'))[1]), l = (v) => Math.hypot(...v);
-  const deg = Math.acos((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / l(a) / l(b)) * 57.2958; assert.ok(deg < 20, `${deg} degrees apart: rebuild the hair`);
+  const deg = Math.acos(Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / l(a) / l(b))) * 57.2958; assert.ok(deg < 20, `${deg} degrees apart: rebuild the hair`);
 });

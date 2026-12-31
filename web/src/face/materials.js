@@ -23,8 +23,11 @@ vec3 engrave(vec3 rest, float lum, vec3 tint, float amount){              // ste
 export const MOUTH = /* glsl */`
 uniform float uMouU[9],uMouL[9]; uniform float uMouW;
 float mouthLight(vec3 p){                       // how much of the room gets past the lips to a place in the mouth: less behind the upper lip, in the corners and further back
-  float f=clamp((p.x+2.8)/.7,0.,7.999); int i=int(f); float t=f-float(i); float u=mix(uMouU[i],uMouU[i+1],t),l=mix(uMouL[i],uMouL[i+1],t); float d=clamp((p.z-5.8)/4.8,0.,1.);
+  float f=clamp((p.x+3.2)/.8,0.,7.999); int i=int(f); float t=f-float(i); float u=mix(uMouU[i],uMouU[i+1],t),l=mix(uMouL[i],uMouL[i+1],t); float d=clamp((p.z-5.8)/4.8,0.,1.);
   float v=mix(.38,1.,smoothstep(-.04,.42,u-p.y))*mix(.70,1.,smoothstep(-.10,.28,p.y-l)); v*=mix(.36,1.,1.-smoothstep(.42,1.10,abs(p.x-.05)/max(uMouW,.6))); return v*mix(.03,1.,d*d*mix(d,1.,.35))*mix(.42,1.,smoothstep(0.,.75,u-l)); }
+float toothLight(vec3 p){                       // the front teeth stand in the room's light: only the lip's own shadow on them, and the corners of the mouth
+  float f=clamp((p.x+3.2)/.8,0.,7.999); int i=int(f); float t=f-float(i); float u=mix(uMouU[i],uMouU[i+1],t),l=mix(uMouL[i],uMouL[i+1],t),g=max(u-l,0.);
+  float v=mix(.60,1.,smoothstep(-.03,.05+.30*min(g,.5),u-p.y))*mix(.84,1.,smoothstep(-.08,.14,p.y-l)); return v*mix(.10,1.,1.-smoothstep(.36,.86,abs(p.x-.03)/max(uMouW,.6))); }
 `;
 const SPEC = /* glsl */`
 float envF(float nv, float rough, float f0){ vec4 r=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y; vec2 ab=vec2(-1.04,1.04)*a+r.zw; return f0*ab.x+ab.y; }
@@ -45,7 +48,8 @@ export function skinMaterial(shared, tex) {
       float fr=mix(uBrow.y,uBrow.x,sd)*smoothstep(4.5,5.2,p.y)*(1.-smoothstep(6.2,7.3,p.y));
       q=groove(ax-(.46+.10*(p.y-5.8)+.05*sin(p.y*3.+sd)),.075); o+=vec3(q.x*sign(p.x),0.,q.y)*fr*mix(.8,1.,sd);
       float cr=mix(uFold.y,uFold.x,sd)*smoothstep(4.75,5.2,ax)*(1.-smoothstep(5.6,6.4,ax));
-      for(int i=0;i<3;i++){ float k=float(i)-1.; q=groove(p.y-3.3-k*.40-(ax-4.9)*k*.30,.05); o+=vec3(0.,q.x,q.y)*cr*.42; }
+      for(int i=0;i<3;i++){ float k=float(i)-1.; q=groove(p.y-3.3-k*.40-(ax-4.9)*k*.30,.05); o+=vec3(0.,q.x,q.y)*cr*.62; }
+      float sq=mix(uFold.y,uFold.x,sd); if(sq>.02){ float ux=(ax-3.05)/1.35, uy=2.02+.17*ux*ux-.05*ux; q=groove(p.y-uy,.085); float env=smoothstep(-1.15,-.55,ux)*(1.-smoothstep(.55,1.10,ux)); o+=vec3(0.,q.x*.60,q.y*.45)*sq*env; q=groove(p.y-uy-.30,.13); o-=vec3(0.,q.x*.40,0.)*sq*env; }          // cheeks push the lower lid into a soft roll with a crease under it
       float sm=mix(uFold.w,uFold.z,sd); if(sm>.01){ vec3 b=vec3(9.,0.,0.); vec2 m=vec2(ax,p.y); seg(m,vec2(1.50,-.35),vec2(2.15,-.95),0.,b); seg(m,vec2(2.15,-.95),vec2(2.80,-1.75),.25,b); seg(m,vec2(2.80,-1.75),vec2(3.25,-2.6),.5,b); seg(m,vec2(3.25,-2.6),vec2(3.35,-3.4),.75,b);
         q=groove(b.x*b.z,.13)*sm*smoothstep(0.,.10,b.y)*(1.-smoothstep(.62,1.,b.y)); o+=vec3(q.x*.62*sign(p.x),q.x*.70,q.y*.80)*.62; }                                  // from the nostril round the corner of the mouth
       return o; }
@@ -79,14 +83,15 @@ export function skinMaterial(shared, tex) {
 export function insideMaterial(shared) { // mouth lining, eye sockets, gums, tongue, teeth
   return new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 200, uniforms: { ...lightUniforms, ...shared, uOpen: { value: 0 } },
     vertexShader: POSE + `attribute float vid,part; varying vec3 vN,vW,vR,vB; varying vec4 vL; varying float vPart; void main(){ ivec2 q=at(vid); vec3 b=texelFetch(tBase,q,0).xyz,p=b+texelFetch(tDelta,q,0).xyz; vL=texelFetch(tLight,q,0); vW=posed(p,1.); vN=rotv(texelFetch(tNormal,q,0).xyz,uRotV); vR=p; vB=b; vPart=part; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: LIGHT_GLSL + NOISE + SPEC + MOUTH + /* glsl */`uniform float uOpen; varying vec3 vN,vW,vR,vB; varying vec4 vL; varying float vPart;
+    fragmentShader: LIGHT_GLSL + POSE + NOISE + SPEC + MOUTH + /* glsl */`uniform float uOpen,uTD; varying vec3 vN,vW,vR,vB; varying vec4 vL; varying float vPart;
     void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vW); if(dot(N,V)<0.) N=-N; vec3 a=vec3(.30,.075,.065); float wet=.35,k=1.;
       float depth=clamp((vR.z-6.5)/4.6,0.,1.); float vis=mix(.015,.55,depth*depth)*mix(.35,1.,uOpen);
-      if(vPart>3.5){ a=vec3(.76,.645,.535)*(.93+.14*vn(vB*vec3(1.4,.4,1.4)+3.)); wet=.30; vis=mouthLight(vR)*.92; k=.55; }                      // ivory, never white
-      else if(vPart>3.15){ float md=exp(-vB.x*vB.x*22.); a=vec3(.52,.215,.195)*(1.-.14*md)*(.90+.22*vn(vB*13.)); wet=.34; vis=mouthLight(vR)*1.15; k=.7; N=normalize(N+vec3(vn(vB*17.)-.5,0.,vn(vB*17.+9.)-.5)*.22); }   // tongue
-      else if(vPart>2.5){ float gap=vB.y>-2.97?1.-smoothstep(-2.15,-1.65,vB.y):smoothstep(-4.45,-4.0,vB.y); a=mix(vec3(.56,.245,.215)*(.88+.24*vn(vR*9.)),vec3(.64,.50,.41),gap); wet=.36; vis=mouthLight(vR)*mix(.9,.74,gap); k=.5; }   // gum; between the teeth it is only shade
+      if(vPart>3.5){ a=vec3(.76,.645,.535)*(.93+.14*vn(vB*vec3(1.4,.4,1.4)+3.)); wet=.30; vis=toothLight(vR)*(vPart>4.5?.42*mix(.10,1.,1.-smoothstep(.22,.62,abs(vR.x)/max(uMouW,.6))):1.)*mix(.80,1.,smoothstep(.30,.95,dot(N,rotv(normalize(vec3(vB.x*.30,.0,1.)),uRotV)))); a*=mix(vec3(.80,.81,.84),vec3(.89,.87,.83),smoothstep(-3.42,-3.05,vB.y-uTD)); k=.6; N=normalize(mix(N,rotv(normalize(vec3(vB.x*.30,.10,1.)),uRotV),.62)); }                      // ivory, never white
+      else if(vPart>3.15){ float md=exp(-vB.x*vB.x*22.); a=vec3(.56,.215,.190)*(1.-.18*md)*(.88+.26*vn(vB*13.)); wet=.24; vis=(.10+.90*smoothstep(7.2,10.1,vB.z))*mix(.34,1.,mouthLight(vR))*.70*mix(1.,.45,smoothstep(.55,1.,abs(vR.x)/max(uMouW,.6))); k=3.4; N=normalize(N+vec3(vn(vB*17.)-.5,0.,vn(vB*17.+9.)-.5)*.22); }   // tongue
+      else if(vPart>2.5){ float by=vB.y-uTD,gap=by>-2.97?1.-smoothstep(-2.15,-1.65,by):smoothstep(-4.45,-4.0,by); a=mix(vec3(.56,.245,.215)*(.88+.24*vn(vR*9.)),vec3(.70,.55,.45),gap); wet=.36; vis=mix(mouthLight(vR)*.9,toothLight(vR)*.80,gap); if(by<-2.97) vis*=.5*mix(.06,1.,1.-smoothstep(.18,.55,abs(vR.x)/max(uMouW,.6))); k=.5; }   // gum; between the teeth it is only shade
       else if(vPart>1.5){ a=vec3(.40,.17,.14); vis=.10; k=.1; }
-      vec3 c=a*amDiffuse(N)*vis; float nv=max(dot(N,V),0.); c+=amSpecDir(reflect(-V,N),wet)*envF(nv,wet,.04)*vis*.8*k; gl_FragColor=amFinish(c,1.); }` });
+      vec3 dim=mix(vec3(1.22,.86,.74),vec3(1.),smoothstep(.05,.75,vis)); vec3 c=a*amDiffuse(N)*vis*dim;            // what light there is in a mouth has been through skin
+      if(vPart<1.5) c+=vec3(.170,.045,.038)*mix(.30,1.,depth)*uOpen; float nv=max(dot(N,V),0.); c+=amSpecDir(reflect(-V,N),wet)*envF(nv,wet,.04)*vis*.8*k; gl_FragColor=amFinish(c,1.); }` });
 }
 export function eyeMaterial(shared, side) {
   return new THREE.ShaderMaterial({ uniforms: { ...lightUniforms, ...shared, uC: { value: new THREE.Vector3() }, uR: { value: 1.548 }, uG: { value: new THREE.Matrix3() }, uPupil: { value: .36 }, uLidU: { value: new Float32Array(9) }, uLidL: { value: new Float32Array(9) }, uSide: { value: side } },
@@ -100,7 +105,7 @@ export function eyeMaterial(shared, side) {
       vec3 rl=refract(-lv,nl,1./1.336); float pz=uR*cos(IR)*.965; vec3 q=vL+rl*max((pz-vL.z)/min(rl.z,-.1),0.); vec2 ip=q.xy/(uR*sin(IR)); float r=length(ip),an=atan(ip.y,ip.x);
       vec3 N=rotv(uG*d,uRotV),Nc=rotv(uG*nl,uRotV);
       // --- white of the eye: never white
-      float out1=length(d.xy); vec3 sc=vec3(.53,.475,.43); sc=mix(sc,vec3(.58,.36,.30),smoothstep(.55,.98,out1)*.62);
+      float out1=length(d.xy); vec3 sc=vec3(.665,.605,.555); sc=mix(sc,vec3(.62,.40,.335),smoothstep(.58,.98,out1)*.60); sc=mix(sc,vec3(.64,.37,.31),smoothstep(.40,.92,-uSide*(uG*d).x)*.55);
       vec3 vp=d*vec3(7.,15.,7.)+uSide*3.7; vp+=1.3*vn(d*9.); float vein=pow(max(0.,1.-abs(vn(vp)*2.-1.)),11.)+.6*pow(max(0.,1.-abs(vn(vp*2.3+5.)*2.-1.)),12.); sc=mix(sc,vec3(.52,.16,.12),clamp(vein*.42*smoothstep(.42,.95,out1),0.,.6));
       sc*=.94+.12*vn(d*5.+2.);
       // --- iris: grey green, warm around the pupil, fibres at three sizes
@@ -114,7 +119,7 @@ export function eyeMaterial(shared, side) {
       vec3 base=mix(ic,vec3(.0035),1.-smoothstep(pr-.045,pr+.045,r)); float lim=smoothstep(.90,1.10,r); 
       // --- lids: shade and wetness from where the margins really are
       vec3 e=vE/uR; float x=clamp(e.x/.80,-1.,1.),u=lid(uLidU,x),l=lid(uLidL,x); float du=u-e.y,dl=e.y-l; 
-      float occ=mix(.10,1.,smoothstep(-.03,.46,du))*mix(.45,1.,smoothstep(-.02,.17,dl)); occ*=mix(.36,1.,(1.-smoothstep(.50,1.0,abs(e.x+.02*uSide)))); 
+      float occ=mix(.20,1.,smoothstep(-.03,.36,du))*mix(.45,1.,smoothstep(-.02,.17,dl)); occ*=mix(.46,1.,(1.-smoothstep(.55,1.0,abs(e.x+.02*uSide)))); 
       vec3 irr=amDiffuse(normalize(mix(N,rotv(vec3(0.,0.,1.),uRotV),.25)))*mix(vec3(occ*1.06,occ*.97,occ*.94),vec3(occ),.3)*.86;
       vec3 c=mix(base*1.55,sc,lim)*irr;
       // --- wet reflections
@@ -143,8 +148,8 @@ export function tearMaterial(shared) {
 export function backdropMaterial(uniforms) {
   return new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { ...lightUniforms, ...uniforms }, vertexShader: 'varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,1.,1.); }',
     fragmentShader: LIGHT_GLSL + /* glsl */`varying vec2 v; uniform float uAspect,uTime; float disc(vec2 p, vec2 c, float r, float s){ return smoothstep(r+s,r-s,length(p-c)); }
-    uniform float uEngr; void main(){ if(uEngr>.5){ gl_FragColor=vec4(.93,.915,.885,1.); return; } vec2 p=vec2(v.x*uAspect,v.y); vec3 c=mix(vec3(.50,.48,.45),vec3(.74,.82,.92),smoothstep(-1.2,.75,v.y+.12*sin(p.x*1.3+.6)));   // a bright room, far out of focus
-      c+=vec3(.34,.33,.30)*exp(-dot(p-vec2(-.75,.35),(p-vec2(-.75,.35))*vec2(1.5,.7))*1.6); c*=1.-.22*smoothstep(.15,.65,p.x-.25*v.y)*(1.-smoothstep(.5,1.3,p.x)); c=mix(c,vec3(.50,.53,.47),.32*exp(-dot(p-vec2(.62,-.35),p-vec2(.62,-.35))*3.2));
+    uniform float uEngr; void main(){ if(uEngr>.5){ gl_FragColor=vec4(.93,.915,.885,1.); return; } vec2 p=vec2(v.x*uAspect,v.y); vec3 c=mix(vec3(.70,.84,.90),vec3(.62,.78,.88),smoothstep(-1.,1.,v.y+.15*sin(p.x*1.1+.6)));   // a pale sky, far out of focus
+      c+=vec3(.16,.13,.10)*exp(-dot(p-vec2(-.85,-.35),(p-vec2(-.85,-.35))*vec2(.9,1.6))*1.3)+vec3(.10,.08,.07)*exp(-dot(p-vec2(.9,.55),(p-vec2(.9,.55))*vec2(1.2,1.8))*1.6);
       gl_FragColor=amFinish(c*.98,1.); }` });
 }
 export function clothMaterial(shared) {

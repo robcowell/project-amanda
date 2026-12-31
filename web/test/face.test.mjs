@@ -41,3 +41,14 @@ test('resolution follows what the device can draw, and only that', () => {
   const later = run(() => .006, 200, 60, crawl, crawl.t); assert.equal(later.s, 1, 'comes back when the load has gone');
   const p = createPacer(() => assert.fail('one hiccup must not cost resolution')); for (let i = 0, t = 1; i < 600; i++) p.frame(t += i % 90 === 0 ? .6 : 1 / 60);
 });
+
+test('smiles at the strengths the app uses: lips together in silence, the eyes join in, and lids still meet on a blink', () => {
+  const smile = (s, extra = {}) => ({ mouthSmile_L: s, mouthSmile_R: s, cheekSquint_L: s, cheekSquint_R: s, eyeSquint_L: s * .45, eyeSquint_R: s * .45, ...extra }), W = new Map(), N = new Map(), U = new Float32Array(9), L = new Float32Array(9);
+  const keen = { jawOpen: .03, mouthUpperUp_L: .11, mouthUpperUp_R: .13, eyeWide_L: .2, eyeWide_R: .2 };                       // what "enthusiastic" adds
+  for (const s of [.25, .35, .45, .6]) for (const x of [{}, keen]) assert.ok(probe.lipGap(smile(s, x)) <= .02, `smile ${s}: ${probe.lipGap(smile(s, x))}`);
+  assert.ok(probe.lipGap(smile(.45, { jawOpen: .2 })) > .2, 'speech still opens a smiling mouth');
+  const height = (c) => { mapCurves(c, 0, 0, W, F.h); probe.lidLines(0, W, U, L); return U[4] - L[4]; };
+  assert.ok(height(smile(.35)) < height({}) * .92 && height(smile(.45, keen)) < height({}), 'cheeks narrow the eyes'); assert.ok(height(smile(.6)) > height({}) * .45, 'but do not shut them');
+  for (const e of [0, 1]) { mapCurves(smile(.5, { eyeBlink_L: 1, eyeBlink_R: 1 }), 0, 0, W, F.h); probe.lidLines(e, W, U, L); for (let k = 1; k < 8; k++) assert.ok(U[k] - L[k] < .035, `eye ${e} point ${k}: ${U[k] - L[k]}`); }
+  let last = null; for (let j = 0; j <= .3; j += .004) { const g = probe.lipGap(smile(.45, { jawOpen: j, mouthUpperUp_L: .12, mouthUpperUp_R: .12 })); assert.ok(last === null || Math.abs(g - last) < .06, `the seal lets go smoothly: ${last} to ${g} at jaw ${j.toFixed(3)}`); last = g; }
+});

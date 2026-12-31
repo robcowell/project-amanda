@@ -1,9 +1,9 @@
 // The trial page: loads her, wires voice, face and conversation together, and keeps the
 // person's side simple. The parts meet only through the interfaces in DESIGN.md.
 
+import { timeline } from './timeline.js'   // first: it times the rest
 import { createFace } from 'part:face'
 import { createHair } from 'part:hair'
-import { createVoice } from 'part:voice'
 import { PresenceEngine } from '../presence/index.js'
 import { createComposer } from '../perform/index.js'
 import { createConversation, envelope } from '../brain/index.js'
@@ -17,13 +17,20 @@ import { createMeter } from './meter.js'
 import { createVoiceChoice } from './voices.js'
 import { createReadings, deviceFacts, bytesLoaded } from './readings.js'
 
+// Her voice, and the dictionary it reads from, arrive and start beside everything else: seeing
+// her does not wait for them.
+const voiceCode = import('part:voice')
+voiceCode.then(() => timeline.note('voice code ready'), () => {})
+
 const $ = (id) => document.getElementById(id)
 const body = document.body
 const canvas = $('amanda'), box = $('say'), send = $('send'), mic = $('mic')
-const embedded = new URLSearchParams(location.search).has('embed')
+const asked = new URLSearchParams(location.search)
+const embedded = asked.has('embed')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const roomy = matchMedia('(hover: hover) and (pointer: fine)').matches   // focusing the box will not raise a keyboard
 if (embedded) body.dataset.embed = ''
+if (asked.has('still')) body.dataset.still = ''   // tools/still.mjs photographs her opening pose
 
 const notice = (text = '') => { $('notice').textContent = text }
 const seconds = () => performance.now() / 1000
@@ -59,7 +66,7 @@ function progress(part) {
     if (!Number.isFinite(v)) return
     share[part] = Math.max(share[part], Math.min(1, v))
     const done = share.face * 0.65 + share.hair * 0.2 + share.voice * 0.15
-    $('bar').style.setProperty('--done', done.toFixed(3))
+    $('hello').style.setProperty('--done', done.toFixed(3))
     $('bar').setAttribute('aria-valuenow', Math.round(done * 100))
   }
 }
@@ -81,27 +88,20 @@ const store = {
 }
 
 async function boot(keptNow) {
-  const trial = await fetch('trial.json').then((r) => r.json()).catch(() => ({}))
+  timeline.note('code ready')
+  const settings = fetch('trial.json').then((r) => r.json()).catch(() => ({}))
   const presence = new PresenceEngine({ seed: Date.now() % 1e6 })
-  const composer = createComposer()
   const emit = (event, payload) => presence.handle(envelope(event, payload), seconds())
   const assetBase = new URL('assets/', document.baseURI).href
 
-  const [f, voice, hair] = await Promise.all([
-    createFace(canvas, { assetBase, look: 'real', maxPixelRatio: 2, onProgress: progress('face') }),
-    createVoice({ prefer: ['device', 'claude', 'browser', 'silent'], assetBase, onProgress: progress('voice') }),
-    // She can be met without her hair; she cannot be met without her face.
-    createHair({ assetBase }).then((h) => { progress('hair')(1); return h }).catch((e) => { console.warn('hair', e); return null }),
-  ])
-  face = f
-  if (hair) {
-    face.mountHair?.(hair)
-    if (hair.meanColour) face.setHairColour?.(hair.meanColour)   // brows and lashes follow it
-  }
-  const thinning = createThinning({ hair, scale: () => face.stats?.held ? .5 : face.stats?.scale ?? 1, active: () => body.dataset.stage === 'talking' })
-  meter.onSecond(thinning.second)
-  fitted = ''
-  fit()
+  // Everything starts at once, and each part is used as soon as it is there.
+  const facing = createFace(canvas, { assetBase, look: 'real', maxPixelRatio: 2, onProgress: progress('face') })
+  // She can be met without her hair; she cannot be met without her face.
+  const hairing = createHair({ assetBase }).then((h) => { progress('hair')(1); return h }).catch((e) => { console.warn('hair', e); return null })
+  facing.catch(() => {})   // reported below, where it is waited for
+  const voice = await (await voiceCode).createVoice({ prefer: ['device', 'claude', 'browser', 'silent'], assetBase, onProgress: progress('voice') })
+  const trial = await settings
+  let hair = null, thinning = null
 
   // ---- who answers ----------------------------------------------------------------------------- //
 
@@ -149,7 +149,7 @@ async function boot(keptNow) {
   }
 
   const readings = createReadings({
-    $, meter,
+    $, meter, timeline,
     // The voice is fetched in a worker, whose downloads the page's own timeline does not list.
     extraBytes: () => deviceVoice()?.loaded ?? 0,
     runMs: trial.runMs, stepMs: trial.stepMs,
@@ -160,22 +160,22 @@ async function boot(keptNow) {
       ...onDevice(),
       ['Answers from', brain ? [brain.label, brain.info.applied ?? (brain.info.tier && `${brain.info.tier} tier, not ${brain.info.model}`)].filter(Boolean).join(', ') : 'still looking'],
       ['Hair', hair ? `${Math.round(thinning.quality * 100)}% of the fine strands` : 'did not load'],
-      ['Picture scale, triangles', `${face.stats?.scale ?? '?'}, ${face.stats?.triangles ?? '?'}`],
-      ...device,
+      ['Picture scale, triangles', `${face?.stats?.scale ?? '?'}, ${face?.stats?.triangles ?? '?'}`],
+      ...(device ??= deviceFacts(canvas)),
       ...(STUBS.length ? [['Placeholder parts', STUBS.join(', ')]] : []),
     ],
     sayLine: practise,
   })
   function practise() { if (body.dataset.stage === 'talking' && !talk.busy && !document.hidden) talk.greet({ text: REPLIES[line++ % REPLIES.length], keep: false }) }
-  const device = deviceFacts(canvas)
+  let device = null   // asked for when it is shown: before she is drawn it would take her canvas
   const choice = trial.compare && createVoiceChoice({ $, base: new URL('voice/compare/', assetBase), beforePlay: () => talk.interrupt() })
   let line = 0
   // How fast she talks: heard at once, and remembered on this phone.
   const paces = [...$('pace').querySelectorAll('input')]
-  try { const was = paces.find((r) => r.value === localStorage.getItem('amanda.pace')); if (was) { was.checked = true; voice.pace = +was.value } } catch { /* normal */ }
+  try { const was = paces.find((r) => r.value === localStorage.getItem('amanda.pace.rosie')); if (was) { was.checked = true; voice.pace = +was.value } } catch { /* normal */ }
   $('pace').onchange = async (e) => {
     voice.pace = +e.target.value
-    try { localStorage.setItem('amanda.pace', e.target.value) } catch { /* this visit only */ }
+    try { localStorage.setItem('amanda.pace.rosie', e.target.value) } catch { /* this visit only */ }
     await talk.interrupt()
     practise()
   }
@@ -183,7 +183,7 @@ async function boot(keptNow) {
 
   // ---- every frame -------------------------------------------------------------------------------- //
 
-  let running = 0, typing = false
+  let running = 0, typing = false, composer = null
   const lips = createLips()
   // Cut off, she has no end of phrase to settle from: the shape she was in is let go instead.
   voice.on('end', ({ id, complete }) => lips.ended(complete === false ? null : tracks.get(id)))
@@ -192,15 +192,16 @@ async function boot(keptNow) {
     const now = ms / 1000
     const at = voice.position()
     const track = at && tracks.get(at.id)
-    face.render({ now, ...composer.composeFrame(presence.tick(now), lips.at(track, at?.ms, now), {
+    const seen = at && at.ms + Math.min(50, Math.max(16, 1500 / (meter.current ?? 60)))   // this picture reaches the eye about a frame and a half from now
+    face.render({ now, ...composer.composeFrame(presence.tick(now), lips.at(track, seen, now), {
       typing,
       accent: track?.accent?.(at.ms),     // nods and brows on the words she leans on
-      closure: track?.closure?.(at.ms),   // expressions give way while the lips meet
+      closure: track?.closure?.(seen),   // expressions give way while the lips meet
     }) })
     captions.update(at)
     meter.frame(ms)
   }
-  const play = () => { if (!running) running = requestAnimationFrame(frame) }
+  const play = () => { if (!running && composer) running = requestAnimationFrame(frame) }
   const pause = () => { cancelAnimationFrame(running); running = 0; meter.pause(); talk.interrupt() }
   document.addEventListener('visibilitychange', () => (document.hidden ? pause() : play()))
   addEventListener('pagehide', () => brain?.end?.())
@@ -210,29 +211,27 @@ async function boot(keptNow) {
     if (e.data === 'amanda:show') play()
   })
 
-  // ---- she appears ----------------------------------------------------------------------------------- //
-
-  composer.lookAway()
-  for (const part in share) progress(part)(1)
-  requestAnimationFrame((ms) => {
-    frame(ms)
-    requestAnimationFrame(() => {
-      readings.data.onScreen = performance.now()
-      body.dataset.stage = 'ready'
-      if (!navigator.connection?.saveData) voice.preload?.()   // so her first real answer is in her own voice
-      $('hello').textContent = talk.history.length ? 'Carry on' : 'Say hello'
-      setTimeout(() => { talk.begin(); composer.lookUp(seconds()) }, reduced ? 0 : 450)
-    })
-  })
-
   // ---- the tap ---------------------------------------------------------------------------------------- //
 
-  $('hello').onclick = () => {
-    const tapped = performance.now()
+  // The button works from the moment the greeting can be played. Tapped before she has been drawn,
+  // the tap still counts (it is what lets a phone make sound) and she speaks as soon as she is there.
+  let tapped = null, live = false
+  const hello = $('hello')
+  hello.disabled = false
+  hello.textContent = talk.history.length ? 'Carry on' : 'Say hello'
+  timeline.note('greeting ready to play, button works')
+  hello.onclick = () => {
+    if (tapped != null) return
+    tapped = performance.now()
+    voice.unlock?.()
+    if (live) return start()
+    hello.setAttribute('aria-busy', 'true')
+    hello.textContent = 'One moment'
+  }
+  function start() {
     body.dataset.stage = 'talking'
     if (talk.history.length) {
-      // Back after a reload: she does not introduce herself twice. The tap still allows sound.
-      voice.unlock?.()
+      // Back after a reload: she does not introduce herself twice.
       captions.show({ id: '', text: talk.history.findLast((m) => m.role === 'assistant')?.content ?? '' })
       captions.finish()
       finding.then((b) => b.connect?.()).catch(() => {})
@@ -240,7 +239,6 @@ async function boot(keptNow) {
       grow(); buttons()
       return
     }
-    // Straight from the tap, nothing awaited: this is what lets a phone make sound.
     // One she already has the sound of, so nothing is waited for. Our server tells Claude which
     // words she opened with, so there it is always the same line (its GREETING setting).
     const greeting = (trial.brain !== 'server' && voice.greetings?.[0]?.text) || trial.greeting || "Hi, I'm Amanda. What's on your mind?"
@@ -358,7 +356,40 @@ async function boot(keptNow) {
   }
 
   grow(); buttons()
-  if (new URLSearchParams(location.search).has('test')) window.amandaTest = { face, hair, tracks, talk, voice, meter, readings, presence, get brain() { return brain } }
+
+  // ---- she appears ----------------------------------------------------------------------------------- //
+
+  ;[face, hair] = await Promise.all([facing, hairing])
+  timeline.note('every part ready')
+  composer = createComposer({ viewer: face.viewer })
+  if (hair) {
+    face.mountHair?.(hair)
+    if (hair.meanColour) face.setHairColour?.(hair.meanColour)   // brows and lashes follow it
+  }
+  thinning = createThinning({ hair, scale: () => face.stats?.held ? .5 : face.stats?.scale ?? 1, active: () => body.dataset.stage === 'talking' })
+  meter.onSecond(thinning.second)
+  fitted = ''
+  fit()
+  composer.lookAway()
+  for (const part in share) progress(part)(1)
+  requestAnimationFrame((ms) => {
+    frame(ms)
+    requestAnimationFrame(() => {
+      readings.data.onScreen = performance.now()
+      timeline.note('first live picture of her'); timeline.finish()
+      live = true
+      body.dataset.stage = 'ready'
+      if (!navigator.connection?.saveData) voice.preload?.()   // so her first real answer is in her own voice
+      if (asked.has('still')) return
+      // The live picture has quite covered the still one before she moves.
+      setTimeout(() => {
+        $('still')?.closest('picture').remove()
+        talk.begin(); composer.lookUp(seconds())
+        if (tapped != null) start()
+      }, reduced ? 0 : 350)
+    })
+  })
+  if (asked.has('test')) window.amandaTest = { timeline, face, hair, tracks, talk, voice, meter, readings, presence, get brain() { return brain } }
 }
 
 const SILENT = 'Her voice is not available here, so read along.'
@@ -390,6 +421,6 @@ let handed = null
 window.claude?.hot?.ready?.((data) => { handed = data })
 boot(() => (handed?.history ? handed : store.get())).catch((e) => {
   console.error(e)
-  $('bar').hidden = true
-  $('loadnote').textContent = /webgl/i.test(String(e)) ? 'This browser cannot draw her. Try a recent Safari or Chrome.' : 'She could not be loaded. Check your connection and reload the page.'
+  $('bar').hidden = $('hello').hidden = true
+  $('notice').textContent = /webgl/i.test(String(e)) ? 'This browser cannot draw her. Try a recent Safari or Chrome.' : 'She could not be loaded. Check your connection and reload the page.'
 })

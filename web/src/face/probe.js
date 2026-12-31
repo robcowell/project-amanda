@@ -17,7 +17,7 @@ export function createProbe(F) {
   return { W,
     /** the slit of the mouth: height of the upper and of the lower lip at nine places from x -2.8 to 2.8, closed beyond the corners. Returns the half width */
     mouthLines(w, U, L) { cols.forEach(([u, l], i) => { const r = row[i]; let a = 99, b = -99, x = 0; for (const v of u) { a = Math.min(a, move(v, w, 1)); x += move(v, w, 0) / u.length; } for (const v of l) b = Math.max(b, move(v, w, 1)); r[0] = x; r[1] = a; r[2] = b; }); const n = row.length; if (!n) return 0;
-      for (let k = 0; k < 9; k++) { const x = -2.8 + k * .7; let i = 0; while (i < n - 2 && row[i + 1][0] < x) i++; const p = row[i], q = row[i + 1], t = (x - p[0]) / Math.max(q[0] - p[0], .01), c = Math.max(0, Math.min(1, t)), out = Math.abs(t - c); U[k] = p[1] + (q[1] - p[1]) * c; L[k] = p[2] + (q[2] - p[2]) * c; if (out > 0) { const m = (U[k] + L[k]) / 2; U[k] = L[k] = m; } }
+      for (let k = 0; k < 9; k++) { const x = -3.2 + k * .8; let i = 0; while (i < n - 2 && row[i + 1][0] < x) i++; const p = row[i], q = row[i + 1], t = (x - p[0]) / Math.max(q[0] - p[0], .01), c = Math.max(0, Math.min(1, t)), out = Math.abs(t - c); U[k] = p[1] + (q[1] - p[1]) * c; L[k] = p[2] + (q[2] - p[2]) * c; if (out > 0) { const m = (U[k] + L[k]) / 2; U[k] = L[k] = m; } }
       return Math.max(Math.abs(row[0][0]), Math.abs(row[n - 1][0])); },
     /** lid margins of one eye as sines of the angle above its centre, 9 samples across */
     lidLines(e, w, U, L) { const l = lids[e]; for (let k = 0; k < 9; k++) { U[k] = 9; for (const v of l.U[k]) U[k] = Math.min(U[k], sine(v, w, l.c)); L[k] = -9; for (const v of l.L[k]) L[k] = Math.max(L[k], sine(v, w, l.c)); } },

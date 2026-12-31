@@ -2,13 +2,13 @@
 // Each light is a spherical gaussian: a direction, a sharpness (higher = smaller source) and a colour.
 import { Vector3, Matrix3 } from 'three';
 
-export const LIGHTS = [
-  { dir: [-0.60, 0.50, 0.63], sharp: 9.0, col: [5.35, 5.04, 4.68] },   // key: a large window, upper left of the picture
-  { dir: [0.80, 0.10, 0.60], sharp: 2.2, col: [0.225, 0.22, 0.225] },    // fill: a white wall on her left
-  { dir: [0.10, 1.00, 0.05], sharp: 1.6, col: [0.29, 0.31, 0.34] },    // open sky above
-  { dir: [0.00, -0.95, 0.45], sharp: 1.8, col: [0.24, 0.19, 0.155] },  // floor bounce, warm
-  { dir: [0.75, 0.30, -0.65], sharp: 5.0, col: [1.10, 1.12, 1.16] },   // pale sky behind her, edges on her left
-  { dir: [-0.80, 0.25, -0.60], sharp: 5.0, col: [0.82, 0.84, 0.88] },
+export const LIGHTS = [                                                  // directions from unreal/Amanda/Scripts/build_lookdev_level.py, turned to our axes; strengths by eye against her picture
+  { dir: [0.55, 0.29, 0.79], sharp: 6.4, col: [3.30, 3.26, 3.34] },    // key: a two metre soft source, picture right
+  { dir: [-0.18, -0.14, 0.97], sharp: 6.4, col: [0.74, 0.79, 0.90] },  // fill: as large, by the lens, a quarter of the key, cooler
+  { dir: [0.10, 1.00, 0.05], sharp: 1.6, col: [0.27, 0.30, 0.36] },    // open sky above
+  { dir: [0.00, -0.95, 0.45], sharp: 1.8, col: [0.16, 0.15, 0.16] },   // what the floor gives back
+  { dir: [-0.64, 0.33, -0.69], sharp: 9.0, col: [1.15, 1.22, 1.42] },  // rim, behind her on picture left
+  { dir: [0.80, 0.25, -0.60], sharp: 5.0, col: [0.70, 0.78, 0.92] },   // pale sky behind her
 ];
 const N = LIGHTS.length;
 const nd = (d) => { const l = Math.hypot(...d); return d.map((x) => x / l); };

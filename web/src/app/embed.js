@@ -28,7 +28,7 @@
       button:focus-visible{outline:3px solid #1c6fb8;outline-offset:3px}
       .bubble{position:fixed;z-index:2147483000;bottom:max(20px,env(safe-area-inset-bottom));${at}:max(20px,env(safe-area-inset-${at}));display:flex;align-items:center;gap:10px;min-height:56px;padding:0 22px 0 18px;border-radius:99px;color:#fff;box-shadow:0 8px 28px #1d2a3340}
       svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-      .panel{position:fixed;z-index:2147483001;bottom:max(20px,env(safe-area-inset-bottom));${at}:max(20px,env(safe-area-inset-${at}));width:min(400px,calc(100vw - 40px));height:min(680px,calc(100dvh - 40px));border-radius:24px;overflow:hidden;background:#e3ecf2;box-shadow:0 18px 60px #1d2a3350}
+      .panel{position:fixed;z-index:2147483001;bottom:max(20px,env(safe-area-inset-bottom));${at}:max(20px,env(safe-area-inset-${at}));width:min(400px,calc(100vw - 40px));height:min(680px,calc(100dvh - 40px));border-radius:24px;overflow:hidden;background:${SKY};box-shadow:0 18px 60px #1d2a3350}
       iframe{border:0;width:100%;height:100%;display:block}
       .close{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#ffffffc4;color:#1d2a33}
       [hidden]{display:none!important}

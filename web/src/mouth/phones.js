@@ -1,6 +1,6 @@
-// Words -> ARPAbet. V1: big lexicon; the compact one replaces it behind the same call.
+// Words -> phones: weak forms, words whose sound depends on their neighbours, British differences, then g2p.js.
 import { normalise, setKnown } from './normalise.js';
-import { lookup, has } from './g2p.js';
+import { lookup, joined, has } from './g2p.js';
 import { BRITISH } from './british.js';
 import { base, isVowel, isPause } from './timing.js';
 setKnown(has);
@@ -52,7 +52,7 @@ export function addS(ph) { const l = base(ph[ph.length - 1]); return [...ph, ...
 export function phonesFor(text, { accent = 'gb' } = {}) {
   const items = normalise(text), out = [], gb = accent !== 'us';
   const say = w => { // British words by whole word or stem, then the general pronouncer
-    if (gb) { const e = BRITISH.get(w); if (e) return e; const m = /^(.+?)('?s)$/.exec(w), b = m && BRITISH.get(m[1]); if (b) return addS(b); }
+    if (gb) { const e = BRITISH.get(w); if (e) return e; const m = /^(.+?)('?s)$/.exec(w), b = m && BRITISH.get(m[1]); if (b) return addS(b); const j = /^(.+)'(ll|ve|re|d)$/.exec(w); if (j && !has(w)) return joined(say(j[1]), j[2]); }
     const p = lookup(w); if (!gb || p.length < 5) return p;
     const s = p.join(' '); // organisation AY Z, testimony AH N IY
     return /[AI]H0 Z EY1 SH AH0 N|OW2 N IY0$/.test(s) ? s.replace(/[AI]H0 Z EY1 SH AH0 N/, 'AY0 Z EY1 SH AH0 N').replace(/OW2 N IY0$/, 'AH0 N IY0').split(' ') : p;

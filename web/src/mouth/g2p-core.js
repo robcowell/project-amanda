@@ -49,12 +49,23 @@ export function createG2P(D) {
   const last = p => p[p.length - 1].replace(/\d$/, ''), UNV = /^(P|T|K|F|TH|S|SH|CH)$/, SIB = /^(S|Z|SH|ZH|CH|JH)$/;
   const S = p => [...p, ...(SIB.test(last(p)) ? ['AH0', 'Z'] : UNV.test(last(p)) ? ['S'] : ['Z'])];
   const ED = p => [...p, ...(/^[TD]$/.test(last(p)) ? ['AH0', 'D'] : UNV.test(last(p)) ? ['T'] : ['D'])];
+  /** he + 'll. The l of "he'll" leans on its vowel; "it'd" and "that'll" need one of their own. */
+  function joined(b, end) {
+    const l = last(b), glide = /^(IY|UW|EY|OW)$/.test(l);
+    return [...b, ...{ re: ['ER0'], ve: glide ? ['V'] : ['AH0', 'V'], ll: glide || l === 'AH' ? ['L'] : ['AH0', 'L'], d: /^[TD]$/.test(l) ? ['AH0', 'D'] : ['D'], m: ['M'], t: ['T'] }[end]];
+  }
+  // The names of units are made of parts, and the parts are regular.
+  const PREFIX = { kilo: 'K IH1 L AH0', mega: 'M EH1 G AH0', giga: 'G IH1 G AH0', tera: 'T EH1 R AH0', peta: 'P EH1 T AH0', milli: 'M IH1 L IH0', micro: 'M AY1 K R OW0', nano: 'N AE1 N OW0', pico: 'P IY1 K OW0', centi: 'S EH1 N T IH0', deci: 'D EH1 S IH0', hecto: 'HH EH1 K T OW0' };
+  const UNITS = /^(kilo|mega|giga|tera|peta|milli|micro|nano|pico|centi|deci|hecto)((?:gram|gramme|litre|liter|metre|meter|watt|volt|amp|hertz|joule|byte|bit|second|bar|pascal|farad|henry|ohm|mole|newton|tesla|sievert|calorie|electronvolt|pixel|ton|tonne)s?)$/;
   /** endings of an excepted word: if the network misreads "climb" it misreads "climbing" */
   function ending(w) {
     const from = (...c) => { for (const b of c) if (b.length > 1 && LEX.has(b)) return fromLex(b); return null; }; let m, p;
     const stem = s => [s, s + 'e', /(.)\1$/.test(s) ? s.slice(0, -1) : '', /i$/.test(s) ? s.slice(0, -1) + 'y' : ''].filter(Boolean);
+    if ((m = /^(.+in)'$/.exec(w))) { const b = pron(m[1] + 'g'); return last(b) === 'NG' ? [...b.slice(0, -1), 'N'] : b; }                 // goin', nothin'
     if ((m = /^(.+)'s?$/.exec(w))) { const b = pron(m[1]); return w.endsWith("'") ? b : S(b); }
-    if ((m = /^(.+)'(re|ve|ll|d|m|t)$/.exec(w))) { const b = pron(m[1]); return [...b, ...{ re: ['ER0'], ve: ['AH0', 'V'], ll: ['AH0', 'L'], d: ['D'], m: ['M'], t: ['T'] }[m[2]]]; }
+    if ((m = /^(.+)'(re|ve|ll|d|m|t)$/.exec(w))) return joined(pron(m[1]), m[2]);
+    if ((m = /^mc([a-z]{3,})$/.exec(w))) { const b = pron(m[1]).slice(); if (m[1][0] === 'g') b[0] = 'G'; return ['M', 'AH0', ...(/^[KG]$/.test(b[0]) ? [] : ['K']), ...b]; } // mcbride, mcgregor
+    if ((m = UNITS.exec(w))) return [...PREFIX[m[1]].split(' '), ...pron(m[2]).map(x => x.replace('1', '2'))];                    // milliamps, kilojoule
     if ((m = /^(.+)ies$/.exec(w)) && (p = from(m[1] + 'y', m[1] + 'ie'))) return S(p);
     if ((m = /^(.+[^s])s$/.exec(w)) && (p = from(m[1], /(s|x|z|ch|sh)e$/.test(m[1]) ? m[1].slice(0, -1) : ''))) return S(p);
     if ((m = /^(.+)ed$/.exec(w)) && (p = from(...stem(m[1])))) return ED(p);
@@ -71,5 +82,5 @@ export function createG2P(D) {
   }
   // very long strings (a pasted hash, "aaaaaaaa") are read in pieces so cost stays bounded
   function longWord(b) { if (b.length <= 28) return model(b); const o = []; for (let i = 0; i < Math.min(b.length, 140); i += 20) o.push(...model(b.slice(i, i + 20))); return o; }
-  return { pron, model, classes, CLS, has: w => LEX.has(w), size: LEX.size, LEX };
+  return { pron, joined, model, classes, CLS, has: w => LEX.has(w), size: LEX.size, LEX };
 }

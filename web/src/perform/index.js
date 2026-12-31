@@ -17,13 +17,15 @@
 //     accent          { brow, nod } 0..1 on a stressed syllable: track.accent(ms) from src/mouth
 //     closure         0..1, the mouth is making p, b or m: track.closure(ms). Worked out from the
 //                     curves if absent
-//     viewer          [x, y, z] cm from her eyes at rest to the camera
+//     viewer          [x, y, z] cm from her eyes at rest to the camera: face.viewer
+//
+// mouthCurves may also carry tongueUp and tongueOut, which nothing here touches.
 //
 // It has memory: things ease at their own speeds, a blink has a shape. Time is `state.t`.
 
 import { PRESET_SHAPES } from '../presence/smoothing.js';
 import { Blinks } from './blink.js';
-import { CURVES, REGION } from './curves.js';
+import { CURVES, REGION, TONGUE_CURVES } from './curves.js';
 import { eyesFor } from './gaze.js';
 import { OPENERS, REST_CLOSE, closeBy, lipOpening } from './lips.js';
 import { Spring, clamp, minJerk, smoothstep, toward } from './motion.js';
@@ -41,8 +43,23 @@ export const HEAD_MOTION_SCALE = 2.5;
 /** The share of a glance the head ends up taking, so gaze = eye-in-head x (1 + this). */
 const HEAD_SHARE = 0.34 * HEAD_MOTION_SCALE;
 
-/** Where src/face puts its camera: a long lens, a little below her eyes. */
-export const VIEWER = [0, -2.7, 172];
+/** Where src/face puts its camera, `face.viewer`: a long lens, just above her eyes. */
+export const VIEWER = [0, 2, 173];
+
+// Eye contact while she talks. Presence glances away for seconds at a time, which is right for
+// somebody sitting there and wrong for a face that fills the phone and is telling you something.
+// So here a glance is cut short, and there is none as she begins or as a phrase lands.
+const TALK = {
+  opening: 1.4,        // s on you before the first glance
+  away: [0.45, 0.90],  // s a glance may last
+  least: 0.35,         // s it is given even so: shorter is a twitch
+  patience: 0.7,       // s it may be put off and still be the same glance
+  between: 1.1,        // s on you before the next
+  landing: 0.45,       // how strong an accent marks the last word of a phrase
+};
+// Shares per second: eyes snap, and the head is brought back as unhurriedly as it went.
+const EYES_BACK = 22;
+const HEAD_BACK = 5;
 
 // Seconds for a region to arrive and to let go. Brows are quick and leave quickly; a smile
 // grows and lingers. All of it moving together is what makes an expression a mask.
@@ -89,6 +106,7 @@ export function createComposer({ viewer = VIEWER } = {}) {
   let nodAt = -Infinity;
   let away = false; // still looking down
   let lookedUpAt = -Infinity;
+  const contact = createContact();
 
   function composeFrame(state, mouthCurves = null, extras = {}) {
     const now = state.t;
@@ -113,8 +131,6 @@ export function createComposer({ viewer = VIEWER } = {}) {
 
     const sinceLookUp = away ? -1 : now - lookedUpAt;
     const settled = away ? 0 : minJerk((sinceLookUp - 0.05) / 0.85);
-    // Having found you she stays with you, whatever presence would have glanced at next.
-    const held = 1 - smoothstep(2.4, 3.4, sinceLookUp);
     const eyesUp = away ? 0 : minJerk(sinceLookUp / 0.11);
 
     // -- The expression -------------------------------------------------- //
@@ -157,12 +173,23 @@ export function createComposer({ viewer = VIEWER } = {}) {
     // Whatever little the feeling still parts them by, press it back out.
     if (shut > 0) curves.mouthClose = clamp(curves.mouthClose + closeBy(curves, mouth) * shut);
 
+    for (const name of TONGUE_CURVES) curves[name] = clamp(mouth[name] ?? 0);
+
     // -- Accents ---------------------------------------------------------- //
 
     const accentScale = PRESET_POSES[state.preset].accent;
     const brow = accentAt.brow.to(clamp(extras.accent?.brow ?? 0), dt, 0.09) * accentScale;
     const nod = accentAt.nod.to(clamp(extras.accent?.nod ?? 0), dt, 0.13) * accentScale;
     for (const name in ACCENT_BROW) curves[name] = clamp(union(curves[name], ACCENT_BROW[name] * brow));
+
+    // -- Eye contact ------------------------------------------------------- //
+
+    const landing = Math.max(extras.accent?.nod ?? 0, extras.accent?.brow ?? 0) > TALK.landing;
+    const kept = contact.update(now, dt, state, mouthCurves !== null && speech <= 0.02, landing);
+    // Having found you she stays with you, whatever presence would have glanced at next.
+    const found = 1 - smoothstep(2.4, 3.4, sinceLookUp);
+    const headHeld = Math.max(found, kept.head);
+    const eyesHeld = Math.max(found, kept.eyes);
 
     // -- Head ------------------------------------------------------------- //
 
@@ -173,8 +200,8 @@ export function createComposer({ viewer = VIEWER } = {}) {
     const attentive = PRESET_POSES.listening.head;
     const acknowledged = Math.sin(Math.PI * clamp((now - nodAt) / 0.55)) ** 2;
     const goal = {
-      yaw: -HEAD_MOTION_SCALE * (parts.head[0] * (1 - held) + parts.drift[0] * wander),
-      pitch: HEAD_MOTION_SCALE * (parts.head[1] * (1 - held) + (parts.drift[1] + parts.breath) * wander),
+      yaw: -HEAD_MOTION_SCALE * (parts.head[0] * (1 - headHeld) + parts.drift[0] * wander),
+      pitch: HEAD_MOTION_SCALE * (parts.head[1] * (1 - headHeld) + (parts.drift[1] + parts.breath) * wander),
       roll: -HEAD_MOTION_SCALE * parts.drift[2] * wander,
     };
     const head = {};
@@ -193,7 +220,7 @@ export function createComposer({ viewer = VIEWER } = {}) {
     // Presence's glance is tuned as an angle in the head, which then follows by HEAD_SHARE.
     // Its fidgets are not: those are small wanderings about the point she is looking at.
     const fidget = [state.eye_yaw - parts.aim[0], state.eye_pitch - parts.aim[1]];
-    const aim = parts.aim.map((v) => v * (1 + HEAD_SHARE) * (1 - held));
+    const aim = parts.aim.map((v) => v * (1 + HEAD_SHARE) * (1 - eyesHeld));
     const gaze = {
       yaw: -(aim[0] + fidget[0]) * eyesUp + AWAY.gaze.yaw * (1 - eyesUp),
       pitch: (aim[1] + fidget[1]) * eyesUp + AWAY.gaze.pitch * (1 - eyesUp),
@@ -254,6 +281,51 @@ export function createComposer({ viewer = VIEWER } = {}) {
   }
 
   return { composeFrame, lookAway, lookUp };
+}
+
+/** How firmly she is held on you while she talks, 0..1, for the eyes and the head. */
+function createContact() {
+  let speakingSince = null;
+  let glanceAt = null;  // when the glance now being allowed began
+  let backAt = -Infinity;
+  let quietSince = null;
+  let sent = false;     // the glance presence is on has had its time
+  let seen = 'user';
+  let turnedAt = 0;     // when presence last chose somewhere to look
+  const kept = { eyes: 0, head: 0 };
+
+  const release = () => { glanceAt = null; };
+  function update(now, dt, state, quiet, landing) {
+    const target = state.gaze_target;
+    if (!state.speaking) {
+      speakingSince = quietSince = null;
+      release();
+      sent = false;
+    } else {
+      if (speakingSince === null) { speakingSince = now; backAt = -Infinity; }
+      quietSince = quiet ? quietSince ?? now : null;
+      const paused = quietSince !== null && now - quietSince > 0.10;
+      const busy = landing || paused || now - speakingSince < TALK.opening;
+      if (target !== seen) { sent = false; turnedAt = now; } // somewhere new: may be allowed
+      if (target === 'user') {
+        if (glanceAt !== null) { release(); backAt = now; }
+      } else if (glanceAt !== null) {
+        // Drawn from the moment it began, so the same talk is the same talk again.
+        const draw = Math.abs(Math.sin(glanceAt * 127.1) * 43758.5) % 1;
+        const long = TALK.away[0] + (TALK.away[1] - TALK.away[0]) * draw;
+        if (now - glanceAt > (busy ? TALK.least : long)) { release(); backAt = now; sent = true; }
+      } else if (!sent) {
+        if (now - turnedAt > TALK.patience) sent = true;
+        else if (!busy && now - backAt > TALK.between) glanceAt = now;
+      }
+    }
+    seen = target;
+    const hold = state.speaking && glanceAt === null ? 1 : 0;
+    kept.eyes += (hold - kept.eyes) * toward(dt, 1 / EYES_BACK);
+    kept.head += (hold - kept.head) * toward(dt, 1 / HEAD_BACK);
+    return kept;
+  }
+  return { update };
 }
 
 function shift(target, name, by) {

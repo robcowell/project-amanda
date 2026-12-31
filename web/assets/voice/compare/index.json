@@ -1,6 +1,6 @@
 [
-  {"file":"bella.mp3","name":"Bella","note":"What she uses now. Runs on the phone. American-trained, given British sounds; calm."},
+  {"file":"bella.mp3","name":"Bella","note":"The voice she had at first, at a quicker pace than she started with. Runs on the phone. Calm."},
   {"file":"luna.mp3","name":"Luna","note":"Same small model, a slightly lower and quicker voice. Runs on the phone."},
-  {"file":"rosie.mp3","name":"Rosie","note":"Same small model, the quickest and most even of the three. Runs on the phone."},
+  {"file":"rosie.mp3","name":"Rosie","note":"What she uses now, a touch slower here than she talks. Runs on the phone. The most even of the three."},
   {"file":"kokoro-emma.mp3","name":"Emma (Kokoro)","note":"A British voice from a bigger model: about 90 MB, and too slow to run on a phone. Here for comparison."}
 ]

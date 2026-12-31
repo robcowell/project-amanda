@@ -30,7 +30,7 @@ export function buildLocks({ meta, v }) {
     for (let g = 0; g < cells; g++) {
       const c0 = g * cell, k = Math.min(cell, lines - 1 - c0), W = k + 1;
       for (let j = 0; j < rows; j++) for (let c = 0; c <= k; c++) {
-        const p = at(c0 + c, j), T = unit(sub(at(c0 + c, j + 1), at(c0 + c, j - 1))); let N = unit(cross(T, sub(at(c0 + c + 1, j), at(c0 + c - 1, j)))); const r = sub(p, C); if (N[0] * r[0] + N[1] * r[1] + N[2] * r[2] < 0) N = N.map(x => -x);
+        const p = at(c0 + c, j), T = unit(sub(at(c0 + c, j + 1), at(c0 + c, j - 1))); let N = unit(cross(T, sub(at(c0 + c + 1, j), at(c0 + c - 1, j)))); const r = sub(p, C); if (Math.hypot(...N) < .5) N = unit(r); /* the sheet's lines all start at the whorl: no width there, no cross product */ if (N[0] * r[0] + N[1] * r[1] + N[2] * r[2] < 0) N = N.map(x => -x);
         const f = g % 2 ? 1 - c / k : c / k, e = (h * lines * rows + (c0 + c) * rows + j) * 3; // mirrored cells meet without a seam
         set(o + j * W + c, p, N, T, ((g >> 1) % 2 + inset + f * (1 - 2 * inset)) / NS, .1 + .8 * j / (rows - 1), 128, [v.sEx[e], v.sEx[e + 1], v.sEx[e + 2], 0]);
         if (j && c < k) quad(o + (j - 1) * W + c, o + j * W + c, o + (j - 1) * W + c + 1, o + j * W + c + 1);

@@ -1,7 +1,7 @@
 """Load ICT-FaceKit light (MIT) once and cache it as arrays. Units ~1 cm, +x = her left, +z = viewer."""
 import json, os, numpy as np
 R = os.environ.get('ICT', '/home/user/usc-ict/ict-facekit') + '/FaceXModel/'
-CACHE = os.environ.get('FACE_CACHE', '/tmp/claude-0/s/168613538083/scratchpad/face-cache')
+CACHE = os.environ.get('FACE_CACHE', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../work/face-cache'))
 os.makedirs(CACHE, exist_ok=True)
 # vertex ranges (end exclusive) and polygon ranges, from the ICT README
 V = dict(face=(0, 9409), head=(9409, 11248), socketM=(11248, 13294), socketEL=(13294, 13678), socketER=(13678, 14062),

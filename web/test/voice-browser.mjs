@@ -63,7 +63,7 @@ check('answers after an interruption', again < 6000, `${again.toFixed(0)} ms fro
 // When the voice cannot arrive, or is slow to, the next one speaks and nothing hangs.
 const missing = await page.evaluate(async () => { const { createVoice } = await import('/voice.js'), v = await createVoice({ assetBase: 'nowhere/', prefer: ['device', 'silent'] }), by = []; v.on('start', (d) => by.push(d.kind)); await v.say({ text: 'Still here.' }).done; const r = { by, kind: v.kind, greetings: v.greetings.length }; v.dispose(); return r })
 check('no files: falls to the next voice', missing.by[0] === 'silent' && missing.kind === 'silent' && !missing.greetings, JSON.stringify(missing))
-await page.route('**/amanda-voice.0.bin', async (r) => { await new Promise((y) => setTimeout(y, 2500)); await r.continue() })
+await page.route('**/amanda-voice.*.0.bin', async (r) => { await new Promise((y) => setTimeout(y, 2500)); await r.continue() })
 const slow = await page.evaluate(async () => { const { createVoice } = await import('/voice.js'), v = await createVoice({ patienceMs: 600, prefer: ['device', 'silent'] }), by = [], t = performance.now(); let first; v.on('start', (d) => { first ??= performance.now() - t; by.push(d.kind) }); await v.say({ text: 'One.' }).done; while (v.status.voices[0].state === 'loading') await new Promise((r) => setTimeout(r, 50)); await v.say({ text: 'Two.' }).done; v.dispose(); return { by, first } })
 check('slow line: a stand-in answers, then her own voice takes over', slow.by.join() === 'silent,device' && slow.first < 1000, JSON.stringify(slow))
 await browser.close(); server.close(); process.exit(bad ? 1 : 0)

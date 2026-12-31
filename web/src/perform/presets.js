@@ -36,13 +36,15 @@ export const PRESET_POSES = {
     head: { yaw: 0, pitch: -1.2, roll: 4.0 }, fade: 0.55, blink: 1.05, accent: 0.4,
   },
 
-  // Inward: a faint gather of the brow, lids lowered, lips set. Not a puzzled face.
+  // Inward: lids narrowed, one brow drawn down further than the other, and the head turned
+  // a little off you with the chin up, weighing it. Not a puzzled face.
   considering: {
     curves: {
-      ...both('browDown', 0.34, 0.26), ...both('eyeSquint', 0.42), ...both('mouthPress', 0.36),
+      ...both('browDown', 0.62, 0.30), ...both('browOuterUp', 0, 0.16), ...both('eyeSquint', 0.74, 0.62),
+      ...both('mouthPress', 0.36),
       mouthRollLower: 0.20, mouthPucker: 0.30,
     },
-    head: { yaw: -1.5, pitch: 1.2, roll: -1.5 }, fade: 0.55, blink: 1.35, accent: 0.4,
+    head: { yaw: -4.0, pitch: 2.2, roll: -3.0 }, fade: 0.55, blink: 1.35, accent: 0.4,
   },
 
   // A smile being kept to herself: one corner, a dimple, lips together.
@@ -104,13 +106,14 @@ export const PRESET_POSES = {
     head: { yaw: 0, pitch: 2.0, roll: 0 }, fade: 1.1, blink: 0.8, accent: 0.8,
   },
 
-  // Square on, brows lifted to carry the point. Livelier with the voice than any other.
+  // Brows lifted to carry the point, eyes open, chin up and the head a quarter-turn into it.
+  // Livelier with the voice than any other.
   explaining: {
     curves: {
-      ...both('browOuterUp', 0.62, 0.44), ...both('browInnerUp', 0.04), ...both('eyeWide', 0.16),
-      ...both('mouthSmile', 0.08),
+      ...both('browOuterUp', 0.74, 0.60), ...both('browInnerUp', 0.12), ...both('eyeWide', 0.34),
+      ...both('mouthSmile', 0.10), ...both('cheekSquint', 0.10),
     },
-    head: { yaw: 0, pitch: 0.8, roll: -0.8 }, fade: 0.6, blink: 1, accent: 1.3,
+    head: { yaw: 3.2, pitch: 1.8, roll: 1.4 }, fade: 0.55, blink: 1, accent: 1.4,
   },
 
   // The only one that smiles with the brows up.
@@ -123,12 +126,12 @@ export const PRESET_POSES = {
     head: { yaw: 0, pitch: 1.4, roll: 1.0 }, fade: 0.75, blink: 0.9, accent: 1.2,
   },
 
-  // Level brows, level head, a closed mouth. Stillness does the rest.
+  // Level brows set low over open, steady eyes; chin down, square on. Stillness does the rest.
   serious: {
     curves: {
-      ...both('browDown', 0.40), ...both('eyeSquint', 0.10), ...both('mouthPress', 0.40),
+      ...both('browDown', 0.70), ...both('eyeWide', 0.14), ...both('mouthPress', 0.40),
       ...both('mouthFrown', 0.10),
     },
-    head: { yaw: 0, pitch: -1.2, roll: 0 }, fade: 0.5, blink: 1.25, accent: 0.6,
+    head: { yaw: 0, pitch: -3.4, roll: 0 }, fade: 0.5, blink: 1.25, accent: 0.6,
   },
 };

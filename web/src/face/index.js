@@ -34,12 +34,12 @@ export async function createFace(canvas, { assetBase = 'assets', look = 'real', 
     const def = createDeformer(r, F, T, P0, restN, Tc, eyesC);
     const mk = (img, mip = true) => { const t = new THREE.Texture(img); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; };
     const tex = { col: mk(bCol), nrm: mk(bNrm), col2: mk(bHead), pore: null };
-    const shared = { tBase: { value: def.tex.base }, tDelta: { value: def.tex.delta }, tNormal: { value: def.tex.normal }, tLight: { value: def.tex.light }, uPivot: { value: pivot }, uRotV: { value: new THREE.Vector3() }, uEngr: { value: look === 'engraved' ? 1 : 0 }, uMouU: { value: new Float32Array(9) }, uMouL: { value: new Float32Array(9) }, uMouW: { value: 2.4 } };
+    const shared = { tBase: { value: def.tex.base }, tDelta: { value: def.tex.delta }, tNormal: { value: def.tex.normal }, tLight: { value: def.tex.light }, uPivot: { value: pivot }, uRotV: { value: new THREE.Vector3() }, uEngr: { value: look === 'engraved' ? 1 : 0 }, uMouU: { value: new Float32Array(9) }, uMouL: { value: new Float32Array(9) }, uMouW: { value: 2.4 }, uTD: { value: h.teethDY || 0 } };
     const scene = new THREE.Scene(), mesh = (g, m, o) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; x.renderOrder = o; x.matrixAutoUpdate = false; scene.add(x); return x; };
     const geo = (vid, idx, more = {}) => { const g = new THREE.BufferGeometry(); g.setAttribute('vid', new THREE.BufferAttribute(vid, 1)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vid.length * 3), 3)); for (const k in more) g.setAttribute(k, more[k]); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g; };
     const partOf = new Float32Array(T.vid.length), scalp = new Float32Array(T.vid.length); { const c = new Float32Array(F.N).fill(-6); for (let i = 0; i < F.scalp.length; i++) c[i] = (F.scalp[i] - 128) / 20; const f = T.apply(c, 1); for (let i = 0; i < scalp.length; i++) scalp[i] = f[T.vid[i]]; }   // cm inside the hairline
     
-    const src = new Float32Array(F.N); for (let i = 0; i < F.N; i++) src[i] = i < h.parts.face ? 0 : i < h.parts.mouth ? 1 : i < h.parts.sockets ? 2 : i < h.ranges.gums[1] ? 3 : 4; { const m = F.morphs.find((x) => x.name === 'tongueOut'); if (m) for (let i = h.ranges.gums[0]; i < h.ranges.gums[1]; i++) if (m.d[i * 4 + 2]) src[i] = 3.3; } const pp = new Float32Array(T.total); for (let i = 0; i < T.total; i++) { let m = 0; for (let k = 0; k < 16; k++) if (T.wt[i * 16 + k] > .001) m = Math.max(m, src[T.id[i * 16 + k]]); pp[i] = m; }
+    const src = new Float32Array(F.N); for (let i = 0; i < F.N; i++) src[i] = i < h.parts.face ? 0 : i < h.parts.mouth ? 1 : i < h.parts.sockets ? 2 : i < h.ranges.gums[1] ? 3 : 4; { const m = F.morphs.find((x) => x.name === 'tongueOut'); if (m) for (let i = h.ranges.gums[0]; i < h.ranges.gums[1]; i++) if (m.d[i * 4 + 2]) src[i] = 3.3; const j = F.morphs.find((x) => x.name === 'jawOpen'); for (let i = h.ranges.gums[1]; i < F.N; i++) if (j.d[i * 4 + 1] < -.05) src[i] = 5; } const pp = new Float32Array(T.total); for (let i = 0; i < T.total; i++) { let m = 0; for (let k = 0; k < 16; k++) if (T.wt[i * 16 + k] > .001) m = Math.max(m, src[T.id[i * 16 + k]]); pp[i] = m; }
     for (let i = 0; i < T.vid.length; i++) partOf[i] = pp[T.vid[i]];
     const uvA = new THREE.BufferAttribute(T.uv, 2), partA = new THREE.BufferAttribute(partOf, 1);
     const mat = { skin: MAT.skinMaterial(shared, tex), inside: MAT.insideMaterial(shared), eyeL: MAT.eyeMaterial(shared, 1), eyeR: MAT.eyeMaterial(shared, -1), strand: MAT.hairlineMaterial(shared), tear: MAT.tearMaterial(shared), back: MAT.backdropMaterial({ uAspect: { value: 1 }, uTime: { value: 0 }, uEngr: shared.uEngr }), cloth: MAT.clothMaterial(shared) };
@@ -63,8 +63,8 @@ export async function createFace(canvas, { assetBase = 'assets', look = 'real', 
   // facets only show when a centimetre of her is more than about 60 pixels; no phone or laptop portrait is that close
   const setLod = (n) => { if (S.lod === n) return; S.lod = n; S.skinM.geometry.setIndex(S.lods[n][0]); S.inG.setIndex(S.lods[n][1]); let t = 0; S.scene.traverse((o) => { if (o.isMesh && o.geometry.index && !o.name.startsWith('hair')) t += o.geometry.index.count / 3; }); stats.triangles = Math.round(t); };
   const view = { cx: 0, cy: 0, height: 0 };
-  const frame = (asp, H) => { // fit the width on tall phones, the height on wide screens; eyes sit 40% from the top
-    const D = 175, hgt = view.height || Math.max(33, 19.2 / asp); setLod(quality === 'high' || (quality !== 'low' && H / hgt > 62) ? 0 : 1); cam.aspect = asp; cam.fov = 2 * Math.atan(hgt / 2 / D) / RAD; const cy = view.height ? view.cy : 3.5 - hgt * .10, eye = 5.5; // the lens stays a touch above her eyes and the picture is shifted, like a view camera
+  const frame = (asp, H) => { // her camera: 127 cm away, level with her eyes. Wide screens 24 cm tall with the eyes a fifth down and the crown cropped; phones as wide as her hair
+    const D = 121, wide = asp > .8, hgt = view.height || Math.max(24, 19.6 / asp); setLod(quality === 'high' || (quality !== 'low' && H / hgt > 62) ? 0 : 1); cam.aspect = asp; cam.fov = 2 * Math.atan(hgt / 2 / D) / RAD; const cy = view.height ? view.cy : 3.42 - hgt * (wide ? .29 : .13), eye = 3.42; // the picture is shifted, like a view camera
     cam.position.set(view.cx, eye, D + 6); cam.lookAt(view.cx, eye, 0); cam.updateProjectionMatrix(); cam.projectionMatrix.elements[9] = 2 * (cy - eye) / hgt * (D / (D + 6)); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); S.mat.strand.uniforms.uPx.value = hgt / H; S.mat.back.uniforms.uAspect.value = asp; };
   build(); resize();
 
@@ -85,7 +85,7 @@ export async function createFace(canvas, { assetBase = 'assets', look = 'real', 
     const G = m4.makeRotationFromEuler(new THREE.Euler(-ep * RAD, ey * RAD, 0, 'YXZ')), dir = new THREE.Vector3(0, 0, 1).applyMatrix4(G);
     [S.mat.eyeL, S.mat.eyeR].forEach((m, i) => { m.uniforms.uG.value.setFromMatrix4(G); S.def.uniforms.uEyeD.value[i].copy(dir); probe.lidLines(i, W, m.uniforms.uLidU.value, m.uniforms.uLidL.value); });
     S.shared.uMouW.value = probe.mouthLines(W, S.shared.uMouU.value, S.shared.uMouL.value);
-    S.mat.inside.uniforms.uOpen.value = ss(.02, .45, (W.get('jawOpen') || 0) + .5 * (W.get('mouthFunnel') || 0) + .3 * (W.get('mouthSmile_L') || 0)); const w = (k) => W.get(k) || 0; S.mat.skin.uniforms.uBrow.value.set(w('browDown_L'), w('browDown_R'), Math.max(w('browInnerUp_L'), w('browInnerUp_R')), Math.max(w('browOuterUp_L'), w('browOuterUp_R'))); for (const [i, s] of ['_L', '_R'].entries()) { S.mat.skin.uniforms.uFold.value.setComponent(i, Math.min(1, .8 * w('mouthSmile' + s) + .6 * w('cheekSquint' + s))); S.mat.skin.uniforms.uFold.value.setComponent(i + 2, Math.min(1, w('mouthSmile' + s) + .5 * w('noseSneer' + s))); }
+    S.mat.inside.uniforms.uOpen.value = ss(.02, .45, (W.get('jawOpen') || 0) + .5 * (W.get('mouthFunnel') || 0) + .3 * (W.get('mouthSmile_L') || 0)); const w = (k) => W.get(k) || 0; S.mat.skin.uniforms.uBrow.value.set(w('browDown_L'), w('browDown_R'), Math.max(w('browInnerUp_L'), w('browInnerUp_R')), Math.max(w('browOuterUp_L'), w('browOuterUp_R'))); for (const [i, s] of ['_L', '_R'].entries()) { S.mat.skin.uniforms.uFold.value.setComponent(i, 1 - Math.exp(-2.4 * (.8 * w('mouthSmile' + s) + .5 * w('cheekSquint' + s)))); S.mat.skin.uniforms.uFold.value.setComponent(i + 2, 1 - Math.exp(-2.2 * (w('mouthSmile' + s) + .5 * w('noseSneer' + s) + .5 * w('mouthUpperUp' + s) + .35 * w('jawOpen')))); }
     S.mat.skin.uniforms.uFlush.value = .25 * (W.get('mouthSmile_L') || 0);
     hair?.update?.(now, qH);
     S.r.info.reset(); S.def.run(W, m3, studioSH(sh, m3.elements)); S.lens.draw(S.scene, cam, now); stats.scale = +scale.toFixed(2); stats.bytes = bytes; stats.drawCalls = S.r.info.render.calls;
@@ -93,7 +93,7 @@ export async function createFace(canvas, { assetBase = 'assets', look = 'real', 
   onProgress?.(1);
   return { render, resize, stats, headBone: inner, camera: cam, look,
     /** cm from between her eyes to the camera: where she looks to meet yours */
-    viewer: [0, 2, 173],
+    viewer: [0, 0, 118],
     /** 'auto' | 'high' | 'low': how finely the head is cut; may change at any time */
     setQuality(q) { quality = q; resize(); },
     mountHair(o) { if (hair) inner.remove(hair.object3D); hair = o; if (o) inner.add(o.object3D); hairShadow(); },

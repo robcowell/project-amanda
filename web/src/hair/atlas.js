@@ -6,11 +6,11 @@ export const STRIPS = 8;
 const KINDS = [ // strands, width px, spread at root/mid/tip, wander, solid backing, stagger at ends
   { n: 130, w: [1.6, 3.4], sp: [1.0, 1.0, 1.0], wander: .020, back: 1, end: [0, 0] },
   { n: 120, w: [1.6, 3.6], sp: [1.0, 1.0, 1.0], wander: .030, back: 1, end: [0, 0] },
-  { n: 74, w: [1.4, 3.0], sp: [.86, .92, .74], wander: .035, back: 0, end: [.10, .34] },
-  { n: 62, w: [1.4, 3.0], sp: [.90, .84, .66], wander: .050, back: 0, end: [.14, .40] },
-  { n: 40, w: [1.3, 2.7], sp: [.84, .72, .62], wander: .055, back: 0, end: [.18, .50] },
-  { n: 34, w: [1.3, 2.6], sp: [.70, .80, .78], wander: .070, back: 0, end: [.20, .55] },
-  { n: 17, w: [1.2, 2.2], sp: [.60, .78, .90], wander: .080, back: 0, end: [.25, .60] },
+  { n: 120, w: [1.6, 3.2], sp: [.92, .96, .52], wander: .030, back: 0, end: [.05, .10] },
+  { n: 96, w: [1.6, 3.2], sp: [.92, .90, .40], wander: .045, back: 0, end: [.06, .14] },
+  { n: 62, w: [1.4, 2.9], sp: [.86, .80, .34], wander: .055, back: 0, end: [.08, .18] },
+  { n: 44, w: [1.3, 2.7], sp: [.74, .80, .42], wander: .070, back: 0, end: [.10, .26] },
+  { n: 17, w: [1.2, 2.2], sp: [.60, .78, .90], wander: .080, back: 0, end: [.14, .40] },
   { n: 12, w: [1.2, 2.1], sp: [.52, .66, .92], wander: .095, back: 0, end: [.25, .60] },
 ];
 export function rng(seed) { // mulberry32
