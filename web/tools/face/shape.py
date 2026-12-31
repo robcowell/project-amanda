@@ -52,7 +52,7 @@ def make(idw, o):
 # ---- the frozen choice -------------------------------------------------------------------------
 IDW = {0: .47, 1: 1.02, 2: -.53, 3: .6, 4: .21, 5: .74, 6: 1.08, 7: -.54, 8: -.47, 9: 1.3, 10: -.13, 11: .36, 12: .02, 13: -.37, 14: 1.11,
        15: .55, 16: -.72, 17: .71, 18: .1, 19: .02, 20: -.17, 21: -.69}
-OPT = dict(fem=1.0, jaw=.62, chin=.42, neck=.46, lips=1.25, corner=.09, cran=.06, wide=.04, nosew=.10, eyes=.10, tipy=-.10, nosedown=5.5, brow=.05, temple=.045, gonial=.10, eyescale=.065, eyein=.09, mouthw=-.12, bow=.05)
+OPT = dict(fem=1.0, jaw=.84, chin=.50, neck=.46, lips=1.25, corner=.09, cran=.06, wide=.04, nosew=.10, eyes=.10, tipy=-.10, nosedown=5.5, brow=.05, temple=.045, gonial=.02, eyescale=.065, eyein=.09, mouthw=-.12, bow=.05)
 def amanda():
     """warp, identity base (pre-warp), final neutral, eyes [(centre, radius)] L,R"""
     w, b = make(IDW, OPT); P = w(b); eyes = []

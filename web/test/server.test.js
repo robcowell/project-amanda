@@ -398,7 +398,7 @@ test('tokens cannot be forged, stretched, swapped, reused or moved to another si
   const [body, sig] = good.split('.')
   const claims = JSON.parse(Buffer.from(body, 'base64url'))
   const forged = Buffer.from(JSON.stringify({ ...claims, x: claims.x + 1e6 })).toString('base64url')
-  for (const bad of [`${forged}.${sig}`, body, `${body}.`, `.${sig}`, `${good}.x`, `${body}.${sig.slice(0, -2)}AA`, '', null, 7, {}, 'x'.repeat(5000), `${body}.${'é'.repeat(20)}`]) {
+  for (const bad of [`${forged}.${sig}`, body, `${body}.`, `.${sig}`, `${good}.x`, `${body}.${sig[0] === 'A' ? 'B' : 'A'}${sig.slice(1)}`, '', null, 7, {}, 'x'.repeat(5000), `${body}.${'é'.repeat(20)}`]) {
     assert.equal(signer.verify('start', bad), null, String(bad).slice(0, 40))
   }
   clock += 121_000

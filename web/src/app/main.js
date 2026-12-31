@@ -98,7 +98,7 @@ async function boot(keptNow) {
     face.mountHair?.(hair)
     if (hair.meanColour) face.setHairColour?.(hair.meanColour)   // brows and lashes follow it
   }
-  const thinning = createThinning({ hair, scale: () => face.stats?.scale ?? 1, active: () => body.dataset.stage === 'talking' })
+  const thinning = createThinning({ hair, scale: () => face.stats?.held ? .5 : face.stats?.scale ?? 1, active: () => body.dataset.stage === 'talking' })
   meter.onSecond(thinning.second)
   fitted = ''
   fit()

@@ -20,6 +20,12 @@ vec3 engrave(vec3 rest, float lum, vec3 tint, float amount){              // ste
   float tone=1.-smoothstep(.16,1.02,lum); float c=(rest.y*.98+rest.z*.40+rest.x*.10+.10*sin(rest.x*.42+rest.y*.25))*3.4; float l=stripe(c,.05+.62*pow(tone,1.15));
   float c2=(rest.y*.80-rest.x*.62+rest.z*.15)*3.4; l=max(l,stripe(c2,clamp((tone-.70)*1.6,0.,.45))*.9); vec3 paper=vec3(.93,.915,.885); return mix(mix(paper,tint,amount),vec3(.085,.10,.17),l); }
 `;
+export const MOUTH = /* glsl */`
+uniform float uMouU[9],uMouL[9]; uniform float uMouW;
+float mouthLight(vec3 p){                       // how much of the room gets past the lips to a place in the mouth: less behind the upper lip, in the corners and further back
+  float f=clamp((p.x+2.8)/.7,0.,7.999); int i=int(f); float t=f-float(i); float u=mix(uMouU[i],uMouU[i+1],t),l=mix(uMouL[i],uMouL[i+1],t); float d=clamp((p.z-5.8)/4.8,0.,1.);
+  float v=mix(.38,1.,smoothstep(-.04,.42,u-p.y))*mix(.70,1.,smoothstep(-.10,.28,p.y-l)); v*=mix(.36,1.,1.-smoothstep(.42,1.10,abs(p.x-.05)/max(uMouW,.6))); return v*mix(.03,1.,d*d*mix(d,1.,.35))*mix(.42,1.,smoothstep(0.,.75,u-l)); }
+`;
 const SPEC = /* glsl */`
 float envF(float nv, float rough, float f0){ vec4 r=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y; vec2 ab=vec2(-1.04,1.04)*a+r.zw; return f0*ab.x+ab.y; }
 `;
@@ -29,7 +35,8 @@ export function skinMaterial(shared, tex) {
     vertexShader: POSE + /* glsl */`attribute float vid,part,scalp; varying vec2 vUv; varying vec3 vN,vW,vR; varying vec4 vL; varying float vPart,vT,vSc;
     void main(){ ivec2 q=at(vid); vec3 b=texelFetch(tBase,q,0).xyz; vec4 d=texelFetch(tDelta,q,0),n=texelFetch(tNormal,q,0); vL=texelFetch(tLight,q,0); vec3 p=b+d.xyz; float w=neckW(b); vW=posed(p,w); vN=rotv(n.xyz,uRotV*w); vR=b; vT=n.w; vPart=part; vSc=scalp; vUv=uv; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: LIGHT_GLSL + POSE + SPEC + ENGRAVE + /* glsl */`
-    varying vec2 vUv; varying vec3 vN,vW,vR; varying vec4 vL; varying float vPart,vT,vSc; uniform sampler2D tCol,tNrm,tCol2,tPore; uniform float uFlush,uDebug; uniform vec4 uBrow,uFold; uniform sampler2D uHairOcc; uniform vec3 uHairCentre; uniform float uHairOn;
+    varying vec2 vUv; varying vec3 vN,vW,vR; varying vec4 vL; varying float vPart,vT,vSc; uniform sampler2D tCol,tNrm,tCol2,tPore; uniform float uFlush,uDebug; uniform vec4 uBrow,uFold;
+    float seg(vec2 p, vec2 a, vec2 b, float t0, inout vec3 best){ vec2 ab=b-a; float u=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.); vec2 r=p-a-ab*u; float d=length(r); if(d<best.x) best=vec3(d,t0+u*.25,sign(ab.x*r.y-ab.y*r.x)); return d; } uniform sampler2D uHairOcc; uniform vec3 uHairCentre; uniform float uHairOn;
     vec3 hairShade(vec3 rest){ vec3 d=normalize(rest-uHairCentre); return texture2D(uHairOcc,vec2(atan(d.x,d.z)/6.2831853+.5,asin(clamp(d.y,-1.,1.))/3.1415927+.5)).rgb; }   // same map as src/hair: ambient left, key left
     vec3 groove(float d, float w){ float e=exp(-d*d/(w*w)); return vec3(2.*d/w*e,e,0.); }                                       // slope and depth across one crease
     vec3 creases(vec3 p){ if(p.z<4.||vUv.x>1.0025) return vec3(0.); float ax=abs(p.x),sd=step(0.,p.x); vec3 o=vec3(0.); vec3 q;     // xy slope, z darkness
@@ -39,6 +46,8 @@ export function skinMaterial(shared, tex) {
       q=groove(ax-(.46+.10*(p.y-5.8)+.05*sin(p.y*3.+sd)),.075); o+=vec3(q.x*sign(p.x),0.,q.y)*fr*mix(.8,1.,sd);
       float cr=mix(uFold.y,uFold.x,sd)*smoothstep(4.75,5.2,ax)*(1.-smoothstep(5.6,6.4,ax));
       for(int i=0;i<3;i++){ float k=float(i)-1.; q=groove(p.y-3.3-k*.40-(ax-4.9)*k*.30,.05); o+=vec3(0.,q.x,q.y)*cr*.42; }
+      float sm=mix(uFold.w,uFold.z,sd); if(sm>.01){ vec3 b=vec3(9.,0.,0.); vec2 m=vec2(ax,p.y); seg(m,vec2(1.50,-.35),vec2(2.15,-.95),0.,b); seg(m,vec2(2.15,-.95),vec2(2.80,-1.75),.25,b); seg(m,vec2(2.80,-1.75),vec2(3.25,-2.6),.5,b); seg(m,vec2(3.25,-2.6),vec2(3.35,-3.4),.75,b);
+        q=groove(b.x*b.z,.13)*sm*smoothstep(0.,.10,b.y)*(1.-smoothstep(.62,1.,b.y)); o+=vec3(q.x*.62*sign(p.x),q.x*.70,q.y*.80)*.62; }                                  // from the nostril round the corner of the mouth
       return o; }
     void main(){
       vec3 N=normalize(vN), V=normalize(cameraPosition-vW); bool face=vUv.x<1.0025; 
@@ -59,7 +68,8 @@ export function skinMaterial(shared, tex) {
       float nv=clamp(dot(N,V),0.,1.); vec3 R=reflect(-V,Ns); R=normalize(mix(R,Ns,.12)); float so=clamp(pow(nv+occ,1.5)-1.+occ,0.,1.); so*=mix(.55,1.,cav);
       float r1=clamp(rmap*(1.-.14*lipm),.22,.9), r2=r1*.60; 
       vec3 sp=amSpecDir(R,r1)*envF(nv,r1,.030)*1.05+amSpecDir(R,r2)*envF(nv,r2,.030)*.50; 
-      sp*=(1.+.9*lipm)*mix(.45,1.,smoothstep(.02,.42,nv)); float seam=mouth*(1.-smoothstep(.15,.62,occ)); sp*=1.-seam; irr*=1.-.72*seam*(1.-uDebug); irr+=vec3(.17,.135,.115)*(1.-smoothstep(-9.,-4.5,vR.y))*(1.-smoothstep(.2,.8,lum));
+      sp*=(1.+.9*lipm)*mix(.45,1.,smoothstep(.02,.42,nv)); float fz=1.-nv; sp*=1.-.62*fz*(1.-smoothstep(-4.2,-1.8,vR.y)); sp+=amDiffuse(normalize(N+V*.5))*(fz*fz*fz*.045*(1.-lipm)*(.55+.9*nm.x)*smoothstep(3.,6.,vR.z+.4*(8.-abs(vR.x))));                          // the down on her cheeks catches light at the edge
+      float nk=1.-smoothstep(-8.,-4.6,vR.y); irr=mix(irr,vec3(dot(irr,vec3(.3,.5,.2)))*vec3(1.05,1.,.96),nk*.7); float seam=mouth*(1.-smoothstep(.15,.62,occ)); sp*=1.-seam; irr*=1.-.72*seam*(1.-uDebug); irr+=vec3(.215,.190,.175)*(1.-smoothstep(-9.,-4.5,vR.y))*(1.-smoothstep(.2,.8,lum));
       if(uHairOn>.5){ vec3 hs=mix(vec3(1.),hairShade(vR),smoothstep(-9.,-5.,vR.y)); irr*=mix(vec3(mix(hs.x,hs.y,.62)),vec3(1.),vec3(.16,.09,.07)); so*=hs.y; }
       vec3 c=a*irr+sp*so;
       if(uDebug>.5) c=uDebug<1.5?vec3(occ):uDebug<2.5?irr*.5:uDebug<3.5?a:uDebug<4.5?sp*so*2.:vec3(.5+vT);
@@ -68,12 +78,13 @@ export function skinMaterial(shared, tex) {
 }
 export function insideMaterial(shared) { // mouth lining, eye sockets, gums, tongue, teeth
   return new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 200, uniforms: { ...lightUniforms, ...shared, uOpen: { value: 0 } },
-    vertexShader: POSE + `attribute float vid,part; varying vec3 vN,vW,vR; varying vec4 vL; varying float vPart; void main(){ ivec2 q=at(vid); vec3 b=texelFetch(tBase,q,0).xyz,p=b+texelFetch(tDelta,q,0).xyz; vL=texelFetch(tLight,q,0); vW=posed(p,1.); vN=rotv(texelFetch(tNormal,q,0).xyz,uRotV); vR=p; vPart=part; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: LIGHT_GLSL + NOISE + SPEC + /* glsl */`uniform float uOpen; varying vec3 vN,vW,vR; varying vec4 vL; varying float vPart;
+    vertexShader: POSE + `attribute float vid,part; varying vec3 vN,vW,vR,vB; varying vec4 vL; varying float vPart; void main(){ ivec2 q=at(vid); vec3 b=texelFetch(tBase,q,0).xyz,p=b+texelFetch(tDelta,q,0).xyz; vL=texelFetch(tLight,q,0); vW=posed(p,1.); vN=rotv(texelFetch(tNormal,q,0).xyz,uRotV); vR=p; vB=b; vPart=part; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+    fragmentShader: LIGHT_GLSL + NOISE + SPEC + MOUTH + /* glsl */`uniform float uOpen; varying vec3 vN,vW,vR,vB; varying vec4 vL; varying float vPart;
     void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vW); if(dot(N,V)<0.) N=-N; vec3 a=vec3(.30,.075,.065); float wet=.35,k=1.;
       float depth=clamp((vR.z-6.5)/4.6,0.,1.); float vis=mix(.015,.55,depth*depth)*mix(.35,1.,uOpen);
-      if(vPart>3.5){ a=vec3(.66,.60,.51); a=mix(a,vec3(.55,.42,.32),.25*(1.-depth)); wet=.22; vis=mix(.04,.92,pow(depth,1.5))*mix(.62,1.,uOpen); }
-      else if(vPart>2.5){ a=vec3(.62,.30,.265)*(.88+.24*vn(vR*9.)); wet=.34; vis=mix(.10,1.05,depth)*mix(.6,1.,uOpen); }
+      if(vPart>3.5){ a=vec3(.76,.645,.535)*(.93+.14*vn(vB*vec3(1.4,.4,1.4)+3.)); wet=.30; vis=mouthLight(vR)*.92; k=.55; }                      // ivory, never white
+      else if(vPart>3.15){ float md=exp(-vB.x*vB.x*22.); a=vec3(.52,.215,.195)*(1.-.14*md)*(.90+.22*vn(vB*13.)); wet=.34; vis=mouthLight(vR)*1.15; k=.7; N=normalize(N+vec3(vn(vB*17.)-.5,0.,vn(vB*17.+9.)-.5)*.22); }   // tongue
+      else if(vPart>2.5){ float gap=vB.y>-2.97?1.-smoothstep(-2.15,-1.65,vB.y):smoothstep(-4.45,-4.0,vB.y); a=mix(vec3(.56,.245,.215)*(.88+.24*vn(vR*9.)),vec3(.64,.50,.41),gap); wet=.36; vis=mouthLight(vR)*mix(.9,.74,gap); k=.5; }   // gum; between the teeth it is only shade
       else if(vPart>1.5){ a=vec3(.40,.17,.14); vis=.10; k=.1; }
       vec3 c=a*amDiffuse(N)*vis; float nv=max(dot(N,V),0.); c+=amSpecDir(reflect(-V,N),wet)*envF(nv,wet,.04)*vis*.8*k; gl_FragColor=amFinish(c,1.); }` });
 }
@@ -111,7 +122,7 @@ export function eyeMaterial(shared, side) {
       vec3 key=vec3(1.,.985,.96)*card(R,uKeyDir,vec2(.30,.40),.05)*44.*mix(.45,1.,lash); key*=.82+.18*step(.012,abs(dot(R,normalize(cross(vec3(0.,1.,0.),uKeyDir)))));
       vec3 env=key+vec3(.8,.88,1.)*card(R,normalize(vec3(.78,.05,.6)),vec2(.22,.65),.18)*3.4+amSpecDir(R,.35)*.55*lash;
       c+=env*F*open; c+=amSpecDir(reflect(-V,N),.30)*.02*lim*open;
-      c+=vec3(.9,.88,.86)*(1.-smoothstep(.0,.030,abs(dl-.018)))*.045*amDiffuse(vec3(0.,.5,.8));                                         // tear line
+      c+=vec3(.9,.88,.86)*(1.-smoothstep(.0,.030,abs(dl-.018)))*.026*amDiffuse(vec3(0.,.5,.8));                                         // tear line
       gl_FragColor=amFinish(c,1.); }` });
 }
 export function hairlineMaterial(shared) { // brows and lashes: ribbons that never get thinner than a pixel, they fade instead

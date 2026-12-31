@@ -62,8 +62,11 @@ S, me = strands.make(); T = np.array([[new[p[0]] for p in s] for s in S]); BW = 
 put('sIdx', T.astype('u2')); put('sBary', np.round(BW * 255).astype('u1')); put('sLift', np.round(LI * 1000).astype('i1')); put('sMeta', np.stack([me[:, 0], me[:, 1] * 255, me[:, 2] * 255], 1).astype('u1'))
 # lips: the pairs of cage vertices that lipGap reads
 x = np.abs(P[:14062, 0] - .05) < .14; u = [i for i in rig.UP if x[i]]; l = [i for i in rig.LO if x[i]]; print('lip pair', len(u), len(l))
+# the lip line across the mouth, eleven columns, for shading teeth and tongue: lowest of the upper lip, highest of the lower
+def lipcol(ids, sgn): return [[int(i) for i in sorted((i for i in ids if abs(P[i, 0] - x0 - .05) < .16), key=lambda i: sgn * P[i, 1])[:3]] for x0 in np.linspace(-2.2, 2.2, 11)]
+mouU, mouL = lipcol(rig.UP, 1), lipcol(rig.LO, -1); print('lip columns', [len(a) for a in mouU], [len(a) for a in mouL])
 hdr = dict(v=1, cage=NC, ranges=counts, lo=lo.tolist(), st=st.tolist(), quads=len(sk), quadsIn=len(oth), quadsLac=len(lac), parts=dict(face=11248, mouth=13294, sockets=14062), morphs=names, transfer=dict(n=len(to), scale=scl / TQ), nStrand=len(S), nPt=5,
-           eyes=[dict(c=c.tolist()) for c, _ in rig.EYES], eyeR=rig.ER, pivot=shape.PIVOT.tolist(), lipUp=[int(i) for i in u], lipLo=[int(i) for i in l], landmarks=P[D['lm']].round(3).tolist(), closeK=.76, blinkK=1.2, sec=sec)
+           eyes=[dict(c=c.tolist()) for c, _ in rig.EYES], eyeR=rig.ER, pivot=shape.PIVOT.tolist(), lipUp=[int(i) for i in u], lipLo=[int(i) for i in l], mouU=mouU, mouL=mouL, landmarks=P[D['lm']].round(3).tolist(), closeK=.76, blinkK=1.2, sec=sec)
 h = json.dumps(hdr, separators=(',', ':')).encode(); h += b' ' * ((-len(h)) % 4); raw = np.array([len(h)], '<u4').tobytes() + h + b''.join(blob); g = gzip.compress(raw, 9); open(W + 'face.bin.gz', 'wb').write(g)
 by = {}
 for k, v in sizes.items(): by[k.split(':')[0]] = by.get(k.split(':')[0], 0) + v

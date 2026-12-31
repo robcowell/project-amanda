@@ -55,11 +55,13 @@ def paint(X, n, sd):
     under = blobs(X, mir(2.9, 1.75, 9.3), (1.5, .55, 1.6)); inner = blobs(X, mir(1.55, 3.1, 9.0), (.55, .7, 1.)); lids = blobs(X, mir(3.1, 4.55, 9.2), (1.7, .55, 1.4)); fore = ss(6.5, 8, y) * front; peri = np.exp(-np.maximum(-sl, 0) / .5) * (1 - lip) * front; phil = blob(X, (0, -1.6, 11.8), (.55, .6, 1.2))
     # --- pigment: h blood, e melanin
     mot = 1.45 * fbm(warp, .85, 5, .62); fine = fbm(X, 5.5, 4, .7, 1); micro = fbm(X, 17., 3, .8, 2)
+    turn = .30 + .70 * ss(.12, .70, n[:, 2]); mot, fine, micro = mot * (.45 + .55 * turn), fine * turn, micro * turn            # seen edge on, blotches crowd into streaks
     h = .17 + .19 * nosem + .24 * alae + .20 * cheek + .10 * chinm + .26 * ears + .13 * inner + .13 * lids + .08 * peri - .10 * fore
     h = h * (1 + .45 * mot + .22 * fine) + .035 * mot + .035 * fine + .020 * micro
+    patch = fbm(warp, .36, 4, .6, 2); mid = fbm(X, 1.9, 3, .65, 1) * turn; h += .055 * patch + .050 * mid
     cap = np.clip(1 - np.abs(fbm(warp, 3.4, 3, .6, 1)) * 9, 0, 1) ** 2; h += .055 * cap * (nosem + alae + .6 * cheek)
-    e = .13 + .035 * fbm(warp, .55, 3, k=2) + .020 * fbm(X, 3.1, 4, .75) + .012 * micro + .06 * lids + .03 * fore + .05 * peri * (~upper) + .03 * phil
-    blue = .30 * under + .22 * inner + .10 * lids
+    e = .13 + .035 * fbm(warp, .55, 3, k=2) + .020 * fbm(X, 3.1, 4, .75) * turn + .012 * micro + .06 * lids + .03 * fore + .05 * peri * (~upper) + .03 * phil
+    e += .032 * fbm(warp, .42, 4, .6, 1) + .018 * mid; blue = .30 * under + .22 * inner + .10 * lids
     # freckles: many faint, few clear, thick over nose and cheeks
     fz = np.clip(blob(X, nose + [0, 1.4, -1.5], (2.6, 1.7, 4)) + .8 * blobs(X, mir(3.7, 1.2, 9.), (2.0, 1.4, 3)) + .10 * front, 0, 1); 
     r2 = np.random.default_rng(9); pool = X[r2.choice(m, 60000)]; pz = np.clip(blob(pool, nose + [0, 1.4, -1.5], (2.6, 1.7, 4)) + .8 * blobs(pool, mir(3.7, 1.2, 9.), (2.0, 1.4, 3)) + .06 * ss(1, 5, pool[:, 2]), 0, 1); pts = pool[r2.random(len(pool)) < pz * .012]
@@ -79,7 +81,7 @@ def paint(X, n, sd):
     br = np.zeros(m)
     for sg, ids in ((1, [22, 23, 24, 25, 26]), (-1, [21, 20, 19, 18, 17])):
         K = strands.browpath(L, sg, ids)
-        cs = CubicSpline(np.linspace(0, 1, 5), K)(np.linspace(0, 1, 80)); dd, ii = cKDTree(cs).query(X); t = ii / 79; hw = .33 * ss(-.15, .25, t) * (1 - .68 * ss(.45, 1.02, t)); br = np.maximum(br, np.exp(-(dd / np.maximum(hw, .03)) ** 2 * 1.3) * ss(-.02, .14, t))
+        cs = CubicSpline(np.linspace(0, 1, 5), K)(np.linspace(0, 1, 80)); dd, ii = cKDTree(cs).query(X); t = ii / 79; hw = .33 * ss(-.15, .25, t) * (1 - .68 * ss(.45, 1.02, t)); br = np.maximum(br, np.exp(-(dd / np.maximum(hw, .10)) ** 2 * 1.3) * ss(-.02, .14, t) * (1 - .8 * ss(.45, .98, t)))
     c *= 1 - .40 * br[:, None] * np.array([.75, .9, 1.])
     lidU = [np.poly1d(np.polyfit(RU[RU[:, 0] * g > 0][:, 0], RU[RU[:, 0] * g > 0][:, 1], 4)) for g in (1, -1)]; lidL = [np.poly1d(np.polyfit(RL[RL[:, 0] * g > 0][:, 0], RL[RL[:, 0] * g > 0][:, 1], 4)) for g in (1, -1)]
     xc = np.clip(ax, 1.75, 4.75); yu = np.where(x > 0, lidU[0](xc), lidU[1](-xc)); yl = np.where(x > 0, lidL[0](xc), lidL[1](-xc)); u = (ax - 3.15) / 1.55
@@ -99,7 +101,7 @@ def paint(X, n, sd):
     H -= .020 * np.exp(-(dc / .055) ** 2) * span + .005 * bag
     H += lip * (-.0105 * (1 - crease) ** 3 - .0035 * (1 - crease2) ** 2 * (~upper * .7 + .5) + .003 * fbm(X, 8, 2))
     cavity = 1 - np.clip(.42 * pore + .22 * np.exp(-cell * 9) + .25 * lip * (1 - crease) ** 3, 0, .7)
-    rough = .48 - .09 * nosem - .05 * np.clip(alae, 0, 1) - .035 * fore + .03 * cheek + .09 * fine + .06 * micro; rough = rough * (1 - lip) + (.29 - .05 * wetl + .06 * fbm(X, 7, 3)) * lip; rough = rough * (1 - np.exp(-(np.minimum(du, dlo) / .06) ** 2) * .35) + .2 * s
+    rough = .48 - .09 * nosem - .05 * np.clip(alae, 0, 1) - .035 * fore + .03 * cheek + .09 * fine + .06 * micro + .085 * fbm(X, 1.5, 3, .6) + .07 * fbm(X, 3.6, 3, .6, 2) * turn + .10 * ss(-2.5, -4.5, y) * ss(1.5, 3.5, ax); rough = rough * (1 - lip) + (.29 - .05 * wetl + .06 * fbm(X, 7, 3)) * lip; rough = rough * (1 - np.exp(-(np.minimum(du, dlo) / .06) ** 2) * .35) + .2 * s
     return np.clip(c, .004, .95), np.clip(rough, .2, .9), H, cavity
 def fill(a, m):
     """push colour out of the islands so mip maps do not bleed"""

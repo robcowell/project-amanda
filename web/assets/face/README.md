@@ -1,6 +1,8 @@
 # Amanda's head: what hair (and anyone else) needs
 
-The head shape is final (31 Dec, 13:00). Against version 1: jaw fuller, temples 4% narrower, hairline 0.95 cm lower; anything grown on version 1 must be regrown. Against version 2 (12:25): only the neck below y -4.2 changed, into a column about 9.2 cm wide; hair grown on version 2 stays valid.
+The head shape is final (31 Dec, 13:28). Against the 13:00 version only the jaw and chin are finer; hairline, skull and neck are the same. Hair was regrown on
+this head (`python3 tools/hair/build_hair.py`). After any change to the shape or curves: `rig.py`, `hairdata.py`, `transfer.py -f`, `pack.py`, `paint.py 2048`,
+then `tools/mouth/extract_lips.py` and `tools/mouth/calibrate.mjs`, then the hair.
 
 Units are centimetres, y up, +z towards the viewer, +x = HER left.
 
@@ -44,3 +46,10 @@ The light is fixed in the world, not on the head. Import it, do not copy numbers
 - Skin stays skin until about 0.6 cm inside the hairline and is hair-dark (linear about 0.03, 0.018, 0.012) from about 1.7 cm in; and a soft shadow of hair is already baked onto the forehead,
   temples and ears, and `hair.skinOcclusion`, if the mounted hair has one, is sampled by the skin for the loose front strands. Hair colour is yours; tell the face its mean linear albedo with
   `face.setHairColour([r, g, b])` and the scalp and brows follow.
+
+## Options and extra curves
+
+- `createFace(canvas, { quality, textures })`: `quality` is 'auto' (default), 'high' or 'low'. Auto uses the lighter mesh unless a centimetre of her is over 62 pixels;
+  `face.setQuality()` changes it live. `textures` is 'auto' (half size where the browser reports 3 GB of memory or less), 'half' or 'full'.
+- `tongueUp` (0..1, L T D N) and `tongueOut` (0..1, TH) move the tongue. Nothing sends them yet.
+- `face.viewer` is where the camera is, in cm from between her eyes: aim there for eye contact.

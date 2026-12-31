@@ -5,7 +5,7 @@ from scipy.interpolate import CubicSpline
 ss = shape.ss
 def browpath(L, sg, ids):
     """five points from the nose outwards: low, nearly straight, a soft peak at two thirds"""
-    K = L[ids].copy(); K[0] += [sg * .20, -.20, 0]; K[1] += [0, -.26, 0]; K[2] += [0, -.24, 0]; K[3] += [sg * .05, -.06, 0]; K[4] += [sg * -.02, .34, 0]
+    K = L[ids].copy(); K[0] += [sg * .20, -.30, 0]; K[1] += [0, -.42, 0]; K[2] += [0, -.46, 0]; K[3] += [sg * .05, -.30, 0]; K[4] += [sg * -.12, .20, 0]
     return K
 def make():
     P, M = rig.build(); rng = np.random.default_rng(11); D = rig.D; L = P[D['lm']]; out = []; meta = []
@@ -16,9 +16,9 @@ def make():
     for sg, ids in ((1, [22, 23, 24, 25, 26]), (-1, [21, 20, 19, 18, 17])):
         K = browpath(L, sg, ids)
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(K, axis=0), axis=1))]; s /= s[-1]; cs = CubicSpline(s, K)
-        N = 760; t = rng.beta(1.05, 1.2, N) * 1.0; p = cs(t); half = .37 * ss(-.18, .22, t) * (1 - .70 * ss(.45, 1.02, t))
+        N = 760; t = rng.beta(1.22, 1.6, N) * 1.04; p = cs(t); half = .37 * ss(-.18, .22, t) * (1 - .52 * ss(.45, 1.05, t))
         o = np.clip(rng.normal(0, .60, N), -1.2, 1.2); root = p.copy(); root[:, 1] += o * half; tang = cs(t, 1); tang /= np.linalg.norm(tang, axis=1)[:, None]
-        ln = (.78 * (1 - .45 * ss(.55, 1, t)) * (.75 + .25 * ss(0, .15, t))) * (.6 + .5 * rng.random(N))
+        ln = (.78 * (1 - .52 * ss(.5, 1, t)) * (.75 + .25 * ss(0, .15, t))) * (.6 + .5 * rng.random(N))
         lean = np.radians(np.interp(t, [0, .10, .25, .5, 1], [68, 52, 30, 14, 4]) - o * np.interp(t, [0, .3, 1], [6, 20, 16]) + rng.normal(0, 7, N))
         bend = np.radians(np.interp(t, [0, .3, 1], [22, 20, 10]) + rng.normal(0, 8, N)); up = np.cross([0, 0, 1.], tang) * sg
         up = np.stack([-tang[:, 1], tang[:, 0], np.zeros(N)], 1); up *= np.sign(up[:, 1])[:, None]; up /= np.linalg.norm(up, axis=1)[:, None]
@@ -26,7 +26,7 @@ def make():
         for j in range(1, 5):
             a = lean - bend * (j / 4); d = np.cos(a)[:, None] * tang + np.sin(a)[:, None] * up; X = pts[-1][3] + d * (ln / 4)[:, None]
             pts.append(glue(X, np.full(N, [0, .035, .055, .062, .055][j]) * (.7 + .6 * rng.random(N))))
-        for i in range(N): out.append([(a[0][i], a[1][i], a[2][i]) for a in pts]); meta.append((0, rng.random(), float(np.interp(t[i], [0, .12, .8, 1], [.62, .95, .80, .35]))))
+        for i in range(N): out.append([(a[0][i], a[1][i], a[2][i]) for a in pts]); meta.append((0, rng.random(), float(np.interp(t[i], [0, .12, .8, 1], [.20, .90, .55, .14]))))
     # --- lashes on ICT's lash strips
     for k in ('lashL', 'lashR'):
         a, b = ict.P[k]; tq = rig.D['q'][a:b]; tu = rig.D['qt'][a:b]; f = ict.tris(tq); fu = ict.tris(tu); UV = rig.D['vt'][fu]    # tri uvs
