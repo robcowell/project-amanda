@@ -86,6 +86,7 @@ async function scenario(name, device, opts, run, path = '/?test') {
   const context = await browser.newContext(device)
   const page = await context.newPage()
   const problems = [], outside = []
+  page.on('requestfailed', (r) => { if (!/^(data|blob):/.test(r.url())) console.log(`      request failed: ${r.url()} ${r.failure()?.errorText}`) })
   page.on('pageerror', (e) => problems.push(String(e)))
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
   page.on('request', (r) => { if (!r.url().startsWith(base) && !r.url().startsWith(opts.host ?? base) && !/^(data|blob):/.test(r.url())) outside.push(r.url()) })
@@ -122,13 +123,12 @@ async function scenario(name, device, opts, run, path = '/?test') {
 // Opening on a slower line and a slower processor. The picture is drawn small, because this
 // machine has no graphics card: what is measured is everything that comes before the drawing.
 for (const mbps of [20, 50]) {
-  await scenario(`load-${mbps}`, { ...PHONE, deviceScaleFactor: 0.4 }, { mbps }, async ({ app, ready }) => {
+  await scenario(`opening-${mbps}`, { ...PHONE, deviceScaleFactor: 0.4 }, { mbps }, async ({ app, ready }) => {
     await ready()
     await app.waitForTimeout(500)
-    const got = await app.evaluate(() => ({ lines: amandaTest.timeline.text(), still: amandaTest.timeline.still, live: amandaTest.readings.data.onScreen, picture: !!document.querySelector('meta[name=theme-color]') && performance.getEntriesByName('amanda:still').length,
-      twice: Object.entries(performance.getEntriesByType('resource').reduce((n, e) => { if (e.encodedBodySize || e.transferSize) n[e.name] = (n[e.name] ?? 0) + (e.transferSize > 0 ? 1 : 0); return n }, {})).filter(([, n]) => n > 1).map(([n]) => n) }))
+    const got = await app.evaluate(() => ({ lines: amandaTest.timeline.text(), still: amandaTest.timeline.still, live: amandaTest.readings.data.onScreen, twice: Object.entries(performance.getEntriesByType('resource').reduce((n, e) => { if (e.encodedBodySize || e.transferSize) n[e.name] = (n[e.name] ?? 0) + (e.transferSize > 0 ? 1 : 0); return n }, {})).filter(([, n]) => n > 1).map(([n]) => n) }))
     console.log(got.lines.map((l) => '      ' + l).join('\n'))
-    assert.deepEqual(got.twice, [], 'fetched twice: the early links in index.html do not match what the code asks for')
+    assert.deepEqual(got.twice, [], 'fetched twice')
     if (got.still != null) assert.ok(got.still < 1000, `the still picture took ${got.still} ms`)
   })
 }

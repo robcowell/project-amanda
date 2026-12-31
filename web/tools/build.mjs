@@ -89,17 +89,10 @@ later.add('embed.js')
 
 // ---- the page itself, last: it names what to fetch -------------------------------------------- //
 
-// Asked for by the page's first bytes, not once the code has arrived and run. Each must be asked
-// for here exactly as the code will ask, or it is fetched twice: app-browser.mjs checks that.
-const needed = files(join(out, 'assets')).map((f) => relative(out, f)).filter((n) => !later.has(n) && !/\.txt$/.test(n))
-const RANK = [/face\.bin/, /hair\.bin/, /./]
-const rank = (n) => RANK.findIndex((r) => r.test(n))
-const early = stubs.length ? [] : needed.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
-const links = [
-  ...[...eagerNames].filter((n) => n.endsWith('.js')).map((n) => `<link rel="modulepreload" href="${n}">`),
-  '<link rel="preload" as="fetch" crossorigin href="trial.json">',
-  ...early.map((n) => `<link rel="preload" as="${/\.png$/.test(n) ? 'image' : 'fetch'}" crossorigin href="${n}"${rank(n) < 2 ? ' fetchpriority="high"' : ''}>`),
-]
+// Only code is asked for early. Do not add <link rel="preload" as="fetch"> for her files: tried
+// on 2026-12-31, it made the code's own fetch fail ("Failed to fetch") on every opening at
+// 20 Mbps in Chromium, so she never appeared, and it was no faster at 50.
+const links = [...eagerNames].filter((n) => n.endsWith('.js')).map((n) => `<link rel="modulepreload" href="${n}">`)
 let still = ''
 if (isStill) {
   // The phone's is inside the page, so it is there with the first paint. Wide windows fetch theirs.
