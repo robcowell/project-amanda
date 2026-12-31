@@ -1,0 +1,8 @@
+**
+!dist
+!package.json
+!src/brain
+!server/*.js
+!server/package.json
+!server/package-lock.json
+server/dev.js

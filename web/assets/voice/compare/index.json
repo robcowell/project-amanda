@@ -1,0 +1,6 @@
+[
+  {"file":"bella.mp3","name":"Bella","note":"What she uses now. Runs on the phone. American-trained, given British sounds; calm and slow."},
+  {"file":"luna.mp3","name":"Luna","note":"Same small model, a slightly lower and quicker voice. Runs on the phone."},
+  {"file":"rosie.mp3","name":"Rosie","note":"Same small model, the quickest and most even of the three. Runs on the phone."},
+  {"file":"kokoro-emma.mp3","name":"Emma (Kokoro)","note":"A British voice from a bigger model: about 90 MB, and too slow to run on a phone. Here for comparison."}
+]

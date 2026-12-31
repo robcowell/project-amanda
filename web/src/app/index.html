@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meet Amanda</title>
+<meta name="claude:search" content="A talking digital human you meet full screen: a lifelike animated woman, clearly labelled as an AI, who looks up, says hello and holds a spoken conversation. You tap to start, type or dictate, and she answers aloud with word-by-word captions; tap her to interrupt. Soft, bright portrait look. Also called a virtual human, talking avatar or 3D AI character, with a small panel of speed readings for your phone.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#e3ecf2">
+<!--STYLE-->
+</head>
+<body data-stage="loading">
+<main id="stage">
+  <canvas id="amanda" aria-hidden="true"></canvas>
+  <button id="touch" aria-label="Stop Amanda talking" tabindex="-1" hidden></button>
+
+  <header>
+    <p id="ai"><strong>AI</strong> <span id="who">Not a real person</span></p>
+    <button id="open" type="button" aria-haspopup="dialog">Test readings</button>
+  </header>
+
+  <div id="loading">
+    <h1>Amanda</h1>
+    <div role="progressbar" aria-label="Loading Amanda" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><i></i></div>
+    <p id="loadnote">Getting ready</p>
+  </div>
+
+  <footer>
+    <p id="notice" role="status"></p>
+    <p id="caption" aria-hidden="true"></p>
+    <button id="hello" type="button">Say hello</button>
+    <form id="talk" autocomplete="off">
+      <button id="mic" type="button" aria-label="Speak instead of typing" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+      </button>
+      <label for="say" class="sr">Say something to Amanda</label>
+      <textarea id="say" rows="1" maxlength="1000" placeholder="Say something" enterkeyhint="send" autocapitalize="sentences"></textarea>
+      <button id="send" type="submit" aria-label="Send">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="arrow" d="M12 19V5M6 11l6-6 6 6"/><rect class="stop" x="7.5" y="7.5" width="9" height="9" rx="2"/></svg>
+      </button>
+    </form>
+  </footer>
+</main>
+
+<div id="log" class="sr" role="log" aria-label="Conversation"></div>
+
+<dialog id="readings" aria-labelledby="rtitle">
+  <div class="top"><h2 id="rtitle">Test readings</h2><button id="close" type="button" aria-label="Close">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <section id="needs" hidden><h3>What I need from you</h3><ul></ul></section>
+  <p id="about" hidden></p>
+  <p>These are measured on the device you are holding.</p>
+  <dl id="numbers"></dl>
+  <h3>Ten-minute run</h3>
+  <p id="runnote">Leave this page open and the screen on. She says a practice line every 30 seconds, and the frame rate is written down each time.</p>
+  <button id="run" type="button">Start 10-minute run</button>
+  <ol id="runlog" aria-label="Frame rate every 30 seconds"></ol>
+  <details id="voices" hidden>
+    <summary>Which voice?</summary>
+    <p id="voicenote">Play all of them, then choose the one that should be hers.</p>
+    <fieldset id="voicelist"><legend class="sr">The voice you prefer</legend></fieldset>
+  </details>
+  <div class="copy"><button id="copy" type="button">Copy results</button><span id="copied" role="status"></span></div>
+  <label for="plain" class="sr">Results as text</label><textarea id="plain" readonly hidden></textarea>
+</dialog>
+<!--SCRIPT-->
+</body>
+</html>

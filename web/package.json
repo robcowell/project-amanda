@@ -1,0 +1,8 @@
+{
+  "name": "amanda-web",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test \"test/**/*.test.*js\"", "build": "node tools/build.mjs" },
+  "devDependencies": { "esbuild": "0.28.2" },
+  "dependencies": { "three": "0.188.0" }
+}

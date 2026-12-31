@@ -1,0 +1,83 @@
+:root { color-scheme: light; --ink: #1d2a33; --soft: #51626e; --sky: #e3ecf2; --blush: #c2475a;
+  --l: max(16px, env(safe-area-inset-left, 0px)); --r: max(16px, env(safe-area-inset-right, 0px)) }
+* { box-sizing: border-box; min-width: 0; margin: 0 }
+[hidden] { display: none !important }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--sky); color: var(--ink);
+  font: 16px/1.45 "Avenir Next", Avenir, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent }
+button, textarea { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; min-height: 44px; touch-action: manipulation }
+:focus-visible { outline: 3px solid #1c6fb8; outline-offset: 3px }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+/* Sized from visualViewport, so an open keyboard shortens the room instead of covering it. */
+#stage { position: fixed; left: 0; right: 0; top: var(--vt, 0px); height: var(--vh, 100%); overflow: hidden; background: linear-gradient(#dce8f0, #f6f3f1) }
+#amanda { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .9s ease-out }
+body:not([data-stage=loading]) #amanda { opacity: 1 }
+#touch { position: absolute; inset: 0; width: 100%; background: none }
+
+header { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: max(10px, env(safe-area-inset-top, 0px)) var(--r) 0 var(--l); font-size: 14px; pointer-events: none }
+#ai { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 99px; background: #ffffffc4 }
+#ai strong { padding: 2px 8px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600 }
+#open { pointer-events: auto; flex: none; padding: 0 14px; border-radius: 99px; background: #ffffffa8; font-size: 14px }
+
+#loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; transition: opacity .6s }
+#loading h1 { font-size: 44px; line-height: 1.05; font-weight: 300; letter-spacing: -.01em }
+#loading p { color: var(--soft) }
+#bar { width: min(240px, 60vw); height: 3px; border-radius: 3px; background: #fff; overflow: hidden }
+#bar i { display: block; height: 100%; width: 100%; background: var(--ink); transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform .25s }
+body:not([data-stage=loading]) #loading { opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s }
+
+footer { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; gap: 14px; pointer-events: none;
+  padding: 72px var(--r) max(16px, env(safe-area-inset-bottom, 0px)) var(--l); background: linear-gradient(#f6f8fa00, #f6f8fab0 46%, #f6f8fae0) }
+body[data-keys] footer { padding-bottom: 10px }
+body[data-stage=loading] footer { visibility: hidden }
+footer > button, footer form { pointer-events: auto }
+#caption { max-width: 32em; font-size: clamp(20px, 1.05rem + 1vw, 28px); line-height: 1.32; text-align: center; text-wrap: balance; color: #1d2a33a6; min-height: 1.32em; max-height: 5.28em; overflow: hidden }
+#caption .on { color: var(--ink) }
+#caption.you { font-size: 17px; color: var(--soft) }
+#caption.wait::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 9px; background: currentColor; animation: wait 1.6s infinite ease-in-out }
+@keyframes wait { 50% { opacity: .15 } }
+#notice { max-width: 34em; padding: 8px 16px; border-radius: 16px; background: #fff; text-align: center; font-size: 15px }
+#notice:empty { display: none }
+
+#hello { padding: 0 40px; min-height: 60px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 20px; font-weight: 500; box-shadow: 0 10px 30px #1d2a3340 }
+#hello:hover { background: #2b3d49 }
+#talk { width: min(620px, 100%); display: flex; align-items: flex-end; gap: 4px; padding: 6px; border-radius: 30px; background: #fff; box-shadow: 0 6px 28px #1d2a3324 }
+#talk:focus-within { box-shadow: 0 6px 28px #1d2a3324, 0 0 0 2px #1c6fb8 }
+#say { flex: 1; resize: none; border: 0; outline: 0; background: none; font-size: 16px; line-height: 24px; padding: 10px 12px; max-height: 120px }
+#say::placeholder { color: #5e6f7a }
+#talk button { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: none }
+#talk #send { background: var(--ink); color: #fff }
+#send .stop { display: none; fill: currentColor }
+#send[data-stop] .stop { display: block } #send[data-stop] .arrow { display: none }
+#mic[aria-pressed=true] { background: var(--blush); color: #fff }
+body:not([data-stage=talking]) #talk, body[data-stage=talking] #hello { display: none }
+
+dialog { margin: auto; width: min(520px, calc(100vw - 24px)); max-height: calc(var(--vh, 100vh) - 24px); border: 0; border-radius: 24px; padding: 20px max(20px, env(safe-area-inset-right, 0px)) 24px max(20px, env(safe-area-inset-left, 0px)); color: inherit; background: #fff; overflow-y: auto; overscroll-behavior: contain }
+dialog::backdrop { background: #1d2a3338 }
+.top { display: flex; justify-content: space-between; align-items: center }
+h2 { font-size: 24px; font-weight: 500 } h3 { font-size: 17px; font-weight: 600; margin: 22px 0 6px }
+#close { width: 44px; background: none; display: grid; place-items: center; margin-right: -10px }
+#about { margin-bottom: 10px }
+#needs { margin: 8px 0 18px; padding: 14px 18px; border-radius: 16px; background: #eaf2f7 } #needs h3 { margin-top: 0 } #needs ul { padding-left: 18px } #needs li + li { margin-top: 6px }
+dl { margin-top: 10px } dl div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid #e4eaee }
+dt { color: var(--soft); flex: 1 1 45% } dd { flex: 0 1 auto; max-width: 58%; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+#run, #copy { margin-top: 12px; padding: 0 22px; border-radius: 99px; background: var(--ink); color: #fff }
+#run { background: #e3ecf2; color: var(--ink) }
+#runlog { padding: 0; list-style: none; font-variant-numeric: tabular-nums } #runlog li { display: grid; grid-template-columns: 3.5em 1fr 7.5em; align-items: center; gap: 10px; padding: 3px 0; font-size: 15px }
+#runlog i { height: 8px; border-radius: 4px; background: #5f93b3; width: var(--w) } #runlog span:last-child { text-align: right }
+.copy, #voices { margin-top: 14px; border-top: 1px solid #e4eaee }
+summary { min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; cursor: pointer; list-style: none }
+summary::-webkit-details-marker { display: none } summary::after { content: ""; width: 8px; height: 8px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px) } [open] > summary::after { transform: rotate(225deg) translate(-2px, -2px) }
+fieldset { border: 0; padding: 0; margin-top: 8px } .voice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 4px 0 }
+.voice button { flex: 1; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 12px; border-radius: 99px; background: #e3ecf2; text-align: left } .voice button[aria-pressed=true] { background: var(--ink); color: #fff } .voice button:disabled { opacity: .5; cursor: default }
+.voice p { flex-basis: 100%; margin: -4px 0 6px; font-size: 14px } .voice label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer } .voice input { width: 22px; height: 22px; accent-color: var(--ink) }
+.copy { display: flex; align-items: center; gap: 14px; flex-wrap: wrap } #copied { margin-top: 12px; color: var(--soft) }
+#plain { width: 100%; height: 140px; margin-top: 12px; padding: 10px; font: 16px/1.4 ui-monospace, monospace; border: 1px solid #c8d3da; border-radius: 12px }
+body[data-embed] #open { display: none }
+/* A short window (a phone on its side, or with its keyboard up) keeps her face clear. */
+@media (max-height: 480px) { footer { gap: 8px; padding-top: 40px } #caption { font-size: 18px; max-height: 2.64em } #hello { min-height: 48px } body:not([data-practice]) #ai span { display: none } body:not([data-practice]) #ai { padding-right: 5px } }
+@media (max-width: 420px) { #ai { font-size: 13px } #open { font-size: 13px; padding: 0 12px } }
+@media (prefers-reduced-motion: reduce) { *, *::after { transition-duration: .01ms !important; animation: none !important } }

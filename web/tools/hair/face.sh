@@ -1,0 +1,5 @@
+# Rebuild on the current head and look at it: the plain bust and the real face, both in the 390x844 phone crop.
+cd "$(dirname "$0")" && python3 build_hair.py | tail -2 && cd ../.. || exit 1
+[ -n "$NOBUST" ] || flock /tmp/amanda-gl.lock node tools/hair/shoot.mjs '{"front":{"w":390,"h":640},"left":{"yaw":25,"w":390,"h":640},"right":{"yaw":-25,"w":390,"h":640},"line":{"cy":9,"ch":12,"w":500,"h":390}}'
+[ -n "$NOFACE" ] || FACE=1 flock /tmp/amanda-gl.lock node tools/hair/shoot.mjs '{"f_front":{},"f_left":{"yaw":25},"f_right":{"yaw":-25},"f_line":{"frame":{"cy":8,"height":14},"h":390},"f_brow":{"curves":{"browInnerUp":1,"browOuterUpLeft":1,"browOuterUpRight":1,"browInnerUp_L":1,"browInnerUp_R":1,"browOuterUp_L":1,"browOuterUp_R":1},"frame":{"cy":8,"height":14},"h":390},"f_roll":{"roll":18,"pitch":-8},"f_move":{"yaw":25,"motion":13}}'
+cd work/hair; python3 ../../tools/hair/sheet.py s.png front.png left.png right.png; python3 ../../tools/hair/sheet.py s2.png f_front.png f_left.png f_right.png; python3 ../../tools/hair/sheet.py z.png line.png f_line.png f_brow.png; python3 ../../tools/hair/sheet.py s3.png f_roll.png f_move.png; echo finished
