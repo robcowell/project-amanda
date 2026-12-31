@@ -10,7 +10,7 @@ export function bytesLoaded() {
   return all.reduce((n, e) => n + (e.encodedBodySize || e.transferSize || 0), 0)
 }
 
-export function createReadings({ $, meter, facts, sayLine, extraBytes = () => 0, choice = () => null, runMs = RUN_MS, stepMs = STEP_MS }) {
+export function createReadings({ $, meter, facts, sayLine, extraBytes = () => 0, choice = () => null, pace = () => null, runMs = RUN_MS, stepMs = STEP_MS }) {
   const data = { opened: new Date(), onScreen: null, firstWord: null, bytesAtFirstWord: null, replies: [], run: [], runState: null }
   const dialog = $('readings')
   let run = null
@@ -88,6 +88,7 @@ export function createReadings({ $, meter, facts, sayLine, extraBytes = () => 0,
   const text = () => [
     `Meet Amanda, test readings, ${data.opened.toLocaleString()}`,
     ...rows().map(([k, v]) => `${k}: ${v}`),
+    ...(pace() ? [`How fast she talks: ${pace()}`] : []),
     ...(choice() ? [`Preferred voice: ${choice()}`] : []),
     ...(data.replies.length ? ['', 'Each reply (sent to first text / first word):', ...data.replies.map((r, i) => `${i + 1}. ${secs(r.firstText)} / ${secs(r.firstSound)}`)] : []),
     ...(data.runState ? ['', `Ten-minute run, ${data.runState}:`, ...data.run.map(runLine)] : []),

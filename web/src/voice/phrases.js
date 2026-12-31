@@ -4,7 +4,7 @@ const HARD = /[.!?…]["')\]”’]*$/, SOFT = /[,;:—–]["')\]”’]*$/;
 export const tokensOf = (text) => String(text).split(/\s+/).filter(Boolean);
 
 const JOIN = /^(and|but|so|because|when|while|if|unless|until|before|after|although|though|which|who|where|or|than|as)$/i; // people draw breath before these
-const TITLE = /^(mr|mrs|ms|dr|prof|st|vs|e\.g|i\.e)\.$/i, SHORTEST = 8, MOST = 90, CPS = 13;
+const TITLE = /^(mr|mrs|ms|dr|prof|st|vs|e\.g|i\.e)\.$/i, SHORTEST = 8, MOST = 90, CPS = 16;   // letters she gets through in a second
 
 /** How good a place to pause after word k: 3 end of a sentence, 2 comma, 1 before a joining word, 0 not at all. */
 const breakAfter = (t, k) => HARD.test(t[k]) && !TITLE.test(t[k]) ? 3 : SOFT.test(t[k]) ? 2 : t[k + 1] && JOIN.test(t[k + 1]) && !JOIN.test(t[k]) ? 1 : 0;

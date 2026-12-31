@@ -152,7 +152,7 @@ for (const [label, device] of [['phone', PHONE], ['laptop', LAPTOP]]) {
   })
 }
 
-await scenario('interrupt', PHONE, { replies: ['One two three four five six seven eight nine ten eleven twelve. This sentence is never heard by anybody at all.', 'Of course.'] }, async ({ app, ready, spoken, say, state, lines, shot }) => {
+await scenario('interrupt', PHONE, { replies: ['One two three four five six seven eight nine ten eleven twelve. Then thirteen, fourteen, fifteen, sixteen, seventeen, eighteen, nineteen and twenty, which is quite enough counting for one afternoon. This sentence is never heard by anybody at all.', 'Of course.'] }, async ({ app, ready, spoken, say, state, lines, shot }) => {
   await ready(); await app.click('#hello'); await spoken(1)
   await say('Count for me'); await state('speaking'); await app.waitForTimeout(1300)
   await app.click('#touch', { position: { x: 195, y: 250 } })
@@ -285,6 +285,21 @@ await scenario('ten-minute-run', PHONE, { trial: { runMs: 6000, stepMs: 2000 } }
   await app.locator('#copy').scrollIntoViewIfNeeded()
   await shot('copied')
   assert.equal((await app.evaluate(() => amandaTest.talk.history)).length, 1, 'practice lines are not history')
+})
+
+await scenario('pace', PHONE, {}, async ({ page, app, ready, shot }) => {
+  await ready()
+  await app.click('#hello')
+  await app.waitForFunction(() => document.body.dataset.stage === 'talking' && !amandaTest.voice.speaking, null, { timeout: 60000 })
+  await app.click('#open')
+  await app.click('#pace label:nth-of-type(3)')
+  await app.waitForFunction(() => amandaTest.voice.speaking, null, { timeout: 20000 })
+  assert.equal(await app.evaluate(() => amandaTest.voice.pace), 1.18)
+  assert.match(await app.evaluate(() => amandaTest.readings.text()), /How fast she talks: Faster/)
+  await app.locator('#pace').scrollIntoViewIfNeeded()
+  await shot('pace')
+  await page.reload(); await ready()
+  assert.equal(await app.evaluate(() => amandaTest.voice.pace), 1.18)
 })
 
 await scenario('which-voice', PHONE, {}, async ({ page, app, ready, shot }) => {

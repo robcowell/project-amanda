@@ -51,6 +51,9 @@ class Voice {
   get kind() { return this.best.kind; }
   get exact() { return this.best.exact; }
   get status() { return { kind: this.kind, refused: this.refused, muted: this.muted, voices: this.voices.map((p) => ({ kind: p.kind, state: p.state, ...p.stats })) }; }
+  /** 1 is her normal pace; takes effect from the next thing she says. The recorded greeting keeps its own. */
+  get pace() { return this.rate ?? 1; }
+  set pace(r) { const k = r / this.pace; this.rate = r; for (const p of this.voices) if (p.rate) p.rate *= k; }
   get speaking() { return this.live.length + this.queue.length > 0; }
 
   on(name, f) { (this.listeners[name] ??= []).push(f); return () => { this.listeners[name] = this.listeners[name].filter((x) => x !== f); }; }

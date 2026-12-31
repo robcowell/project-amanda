@@ -154,6 +154,7 @@ async function boot(keptNow) {
     extraBytes: () => deviceVoice()?.loaded ?? 0,
     runMs: trial.runMs, stepMs: trial.stepMs,
     choice: () => choice?.picked?.name,
+    pace: () => $('pace').querySelector(':checked').parentElement.textContent.trim(),
     facts: () => [
       ['Voice', `${voice.kind}${voice.exact ? ', exact lips' : ', lips estimated'}`],
       ...onDevice(),
@@ -163,11 +164,21 @@ async function boot(keptNow) {
       ...device,
       ...(STUBS.length ? [['Placeholder parts', STUBS.join(', ')]] : []),
     ],
-    sayLine() { if (body.dataset.stage === 'talking' && !talk.busy && !document.hidden) talk.greet({ text: REPLIES[line++ % REPLIES.length], keep: false }) },
+    sayLine: practise,
   })
+  function practise() { if (body.dataset.stage === 'talking' && !talk.busy && !document.hidden) talk.greet({ text: REPLIES[line++ % REPLIES.length], keep: false }) }
   const device = deviceFacts(canvas)
   const choice = trial.compare && createVoiceChoice({ $, base: new URL('voice/compare/', assetBase), beforePlay: () => talk.interrupt() })
   let line = 0
+  // How fast she talks: heard at once, and remembered on this phone.
+  const paces = [...$('pace').querySelectorAll('input')]
+  try { const was = paces.find((r) => r.value === localStorage.getItem('amanda.pace')); if (was) { was.checked = true; voice.pace = +was.value } } catch { /* normal */ }
+  $('pace').onchange = async (e) => {
+    voice.pace = +e.target.value
+    try { localStorage.setItem('amanda.pace', e.target.value) } catch { /* this visit only */ }
+    await talk.interrupt()
+    practise()
+  }
   readings.needs(trial.needs, trial.about)
 
   // ---- every frame -------------------------------------------------------------------------------- //

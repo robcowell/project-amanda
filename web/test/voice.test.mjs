@@ -125,3 +125,8 @@ test('browser voice: a word boundary puts the mouth on that word; British women 
   let track; v.on('start', (d) => { track = d.track }); v.say({ id: 'x', text: 'Hello there, my friend.' }); u.onstart(); u.onboundary({ name: 'word', charIndex: 13 }); assert.equal(Math.round(v.position().ms), Math.round(track.words[2].t0)); now = 900; u.onend(); assert.equal(v.position().id, 'x'); assert.ok(v.position().ms >= track.durationMs, 'the lips are given time to settle'); await tick(track.tailMs + 30); assert.equal(v.position(), null); v.dispose()
   assert.equal(chooseVoice([{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }, { name: 'Google UK English Female', lang: 'en-GB' }]).name, 'Google UK English Female'); assert.equal(chooseVoice([{ name: 'Anna', lang: 'de-DE' }]), null)
 })
+
+test('her pace changes every voice from the next line on, and back again', async () => {
+  const silent = new SilentVoice({}), v = await createVoice({ prefer: ['silent'], greetings: false, providers: { silent } })
+  assert.equal(v.pace, 1); v.pace = 1.18; assert.ok(Math.abs(silent.rate - 1.18) < 1e-9); v.pace = 1; assert.ok(Math.abs(silent.rate - 1) < 1e-9); v.dispose()
+})

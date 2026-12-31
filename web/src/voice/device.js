@@ -5,7 +5,7 @@ import { isVowel } from '../mouth/timing.js';
 import { toTokens } from './tokens.js';
 import { splitPhrases } from './phrases.js';
 
-export const ACCENT = 'gb', PRIOR = .88;           // the model's published pace is 0.8; a touch quicker is still unhurried
+export const ACCENT = 'gb', PRIOR = 1.14;          // about 157 words a minute in replies. At .88 it was 129, and the first person to hear her said slow
 // Longest stretch, in 25 ms frames, that the model may give to a pause; it likes the best part of a second before a phrase.
 const LEAD = 3, TAIL = 2, PAUSE = { ',': 9, ';': 11, ':': 11, '—': 11, '…': 16, '.': 16, '!': 16, '?': 16 }, LAST = 8;
 // The last sound before a pause is credited with much of the silence too. She is inaudible well before this.
@@ -26,7 +26,7 @@ export function deviceInput(text, { rate = 1, preset } = {}) {
 export class DeviceVoice {
   constructor({ base, player, rate = 1, onProgress = () => {}, onState = () => {}, WorkerImpl = globalThis.Worker, tooSlow = .95, loadMs = 120000 }) {
     Object.assign(this, { base, player, rate, onProgress, onState, WorkerImpl, tooSlow, loadMs });
-    this.kind = 'device'; this.exact = true; this.group = 'samples'; this.state = 'idle'; this.jobs = new Map(); this.key = 0; this.stats = {}; this.waiting = []; this.scale = 1.1;
+    this.kind = 'device'; this.exact = true; this.group = 'samples'; this.state = 'idle'; this.jobs = new Map(); this.key = 0; this.stats = {}; this.waiting = []; this.scale = .9;
     if (!WorkerImpl || !globalThis.WebAssembly || !globalThis.DecompressionStream || !player.Ctx) this.fail('not supported by this browser');
     else if (globalThis.navigator?.connection?.saveData) this.fail('data saver is on');
     else if (globalThis.navigator?.deviceMemory && navigator.deviceMemory < 2) this.fail('too little memory');
@@ -70,7 +70,7 @@ export class DeviceVoice {
 
   /** u.parts must exist before the first sound, so they are laid out now with estimated times and corrected as made. */
   say(u, sink) {
-    const ahead = this.player.ahead() + [...this.jobs.values()].reduce((s, x) => s + x.input.chars / 13, 0);
+    const ahead = this.player.ahead() + [...this.jobs.values()].reduce((s, x) => s + x.input.chars / 16, 0);
     const parts = splitPhrases(u.text, { ahead, rtf: this.stats.rtf ?? .5 }), rate = this.rate * (u.rate ?? 1);
     const job = { part: (k, samples, sr, phones, ms) => sink.sound(k, samples, sr, phones, ms), fail: (why) => sink.fail({ code: 'failed', message: why }) };
     const made = parts.map((p) => deviceInput(p.text, { rate, preset: u.preset }));
